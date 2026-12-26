@@ -106,6 +106,9 @@ var Menus = (function () {
     Son.regle(Jeu.R.musique, Jeu.R.sons); for (const n of ['persos', 'objets', 'monstres', 'dieux']) Images[n] = await Exploration.image('img/' + n + '.png');
     Exploration.brancheCroix(); Exploration.mode(); $('bMenu').onclick = () => ouvre(); addEventListener('resize', () => setTimeout(Exploration.taille, 60)); new ResizeObserver(() => Exploration.taille()).observe($('scene'));
     const son = () => Son.init(); addEventListener('pointerdown', son); addEventListener('touchend', son); addEventListener('keydown', son); addEventListener('contextmenu', e => e.preventDefault());
+    // Zoom au double appui et au pincement : bloqué aussi ici, hors des boutons pour ne pas perdre leurs clics.
+    document.addEventListener('touchend', e => { if (e.cancelable && !e.target.closest('button,input,label,select,textarea,a')) e.preventDefault(); }, { passive: false });
+    for (const t of ['dblclick', 'gesturestart']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (Jeu.G && Exploration.actif && !Jeu.occupe) Jeu.sauve('auto'); Son.pause(); } else Son.reprend(); });
     requestAnimationFrame(Exploration.tic); titre(); if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
   }

@@ -19,4 +19,14 @@ Vérifié :
 
 Non vérifié : vrai iPhone, écoute des musiques, difficulté ressentie par un humain.
 
-À suivre : chapitre II (Égypte, le Sphinx a oublié son énigme), mise en page iPad.
+À suivre : voir plus bas.
+
+## 26/12/2026 — version 2
+- Correction : sur iPhone, un double appui zoomait l'écran (`touch-action` posé partout, garde sur `touchend` et `gesturestart`).
+
+Décisions pour la suite (26/12/2026) :
+- Chapitre I conservé. Puis trois chapitres grecs, un par compagnon, livrés et testés un par un : II Myrto (mer, trident de Poséidon, Odyssée), III Dorion (Enfers, lyre d'Orphée, casque d'Hadès), IV Xanthe (Méduse, sandales ailées, Pégase, travaux d'Héraclès).
+- Les objets légendaires servent à la fois à l'exploration, aux énigmes et en combat.
+- L'Égypte passe au chapitre V : changer l'annonce à la fin du chapitre I.
+- Mise en page iPad : plus tard.
+

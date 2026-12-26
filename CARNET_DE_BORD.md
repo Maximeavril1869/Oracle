@@ -40,3 +40,8 @@ Décisions pour la suite (26/12/2026) :
 
 ## 26/12/2026 — version 5
 - Correction : en combat, les barres de vie, d'énergie et les états affichaient le résultat de la fin du tour avant que les coups soient montrés (présent depuis la version 1).
+
+## 26/12/2026 — reprise de conversation
+- Vérifié : version 5, 12 tests sur 12, aucune autre branche que `main`.
+- Maxime joue au chapitre I (combat contre Python) ; bloqué à la salle des souffles : **ne pas lui donner la solution**.
+- Avant de commencer le chapitre II : lui demander de passer sur Opus, réflexion moyenne, et attendre son « fait ».

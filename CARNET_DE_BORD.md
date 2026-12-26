@@ -32,3 +32,8 @@ Décisions pour la suite (26/12/2026) :
 
 ## 26/12/2026 — version 3
 - Sac rangé en rubriques : Soins, Armes, Tenues, Bijoux (les rubriques vides sont masquées).
+
+## 26/12/2026 — version 4
+- Ordre du tour tiré au début de chaque tour (`Combat.ordre`) et affiché en haut du combat.
+- Affinités visibles en combat (sous les monstres, au choix de la cible, dans la liste des dons).
+- Menu : onglets Bestiaire (créatures rencontrées, `G.bestiaire` dans la sauvegarde) et Aide (règles de combat).

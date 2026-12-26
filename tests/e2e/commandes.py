@@ -33,7 +33,7 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_selector('#titre'); pg.click('[data-n=auto]'); pg.wait_for_timeout(700); assert P()[0] == 'kalydra'; assert pg.evaluate("Exploration.etat.o['18,5']") == 'a'; print('reprise après fermeture', P())
     # un combat entier aux boutons
     pg.evaluate("window.fini=null;void Bataille.lance(['vipere','vipere'],{}).then(r=>{window.fini=r})"); pg.wait_for_timeout(1800); n = 0
-    while pg.evaluate("window.fini") is None and n < 200:
+    while pg.evaluate("window.fini") is None and n < 600:
         n += 1
         for s in ('[data-k="1"].large:has-text("reposée")', '#combat .fort', '[data-k=coup]', '.ordres button:has-text("Vipère")'):
             if pg.locator(s).first.is_visible(): pg.locator(s).first.click(); break

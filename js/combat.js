@@ -127,11 +127,18 @@
     return ev;
   }
   const COUP = id => D.COUPS[id];
+  /* tire l'ordre du tour : vitesse, à 15 % près ; la boue la divise par deux, Air vif l'augmente de 30 %. */
+  function ordre(C) {
+    C.roll = [...vivants(C.H), ...vivants(C.E)].map(u => ({ u, v: u.s.vi * (u.etats.boue ? .5 : 1) * (u.etats.vif ? 1.3 : 1) * va(C, .85, 1.15) })).sort((a, b) => b.v - a.v);
+    return C.roll;
+  }
   /* joue un tour complet ; ordres[i] = action du héros i. Renvoie la suite des événements. */
   function tour(C, ordres) {
     const suite = []; C.tour++;
     C.H.forEach((h, i) => { if (h.pv > 0 && ordres[i] && ordres[i].type === 'defend') h.etats.defend = 1; });
-    const O = [...vivants(C.H), ...vivants(C.E)].map(u => ({ u, v: u.s.vi * (u.etats.boue ? .5 : 1) * (u.etats.vif ? 1.3 : 1) * va(C, .85, 1.15) + (ordres[u.i] && u.camp === 'h' && ordres[u.i].type === 'defend' ? 99 : 0) })).sort((a, b) => b.v - a.v);
+    // Se garder fait passer devant tout le monde ; sinon l'ordre est celui annoncé au début du tour.
+    const garde = u => u.camp === 'h' && ordres[u.i] && ordres[u.i].type === 'defend' ? 99 : 0;
+    const O = (C.roll || ordre(C)).filter(z => z.u.pv > 0).map(z => ({ u: z.u, v: z.v + garde(z.u) })).sort((a, b) => b.v - a.v); C.roll = null;
     for (const { u } of O) {
       if (C.fini) break; if (u.pv <= 0) continue;
       let ev = [{ t: 'debut', c: ref(u) }];
@@ -151,6 +158,6 @@
     return suite;
   }
   function butin(C) { return { xp: C.E.reduce((a, e) => a + e.s.xp, 0), or: C.E.reduce((a, e) => a + e.s.or, 0) }; }
-  const api = { FAVEUR_MAX, NIVMAX, xpPour, heros, stats, donsDe, gagneXp, nouveau, tour, butin, vivants };
+  const api = { FAVEUR_MAX, NIVMAX, xpPour, heros, stats, donsDe, gagneXp, nouveau, ordre, tour, butin, vivants };
   if (typeof module !== 'undefined') module.exports = api; else racine.Combat = api;
 })(this);

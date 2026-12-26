@@ -10,6 +10,13 @@ function atteint(id, dep, flags, libre) {
 }
 const trouve = (id, z) => { const r = []; cartes[id].plan.forEach((l, y) => { for (let x = 0; x < l.length; x++) if (l[x] === z) r.push([x, y]); }); return r; };
 const depart = id => trouve(id, '1')[0];
+test('combat : l’ordre annoncé est celui joué, et se garder passe devant', () => {
+  const eq = [C.heros('nikias', 1)], f = C.nouveau(eq, ['vipere', 'sanglier'], { objets: {}, faveur: 0, dieux: [] }, () => .5);
+  const annonce = C.ordre(f).map(z => z.u.camp + z.u.i), joue = C.tour(f, { 0: { type: 'coup', cible: 0 } }).filter(e => e.t === 'debut').map(e => e.c);
+  A.deepStrictEqual(joue, annonce.filter(r => joue.includes(r)));
+  C.ordre(f); A.strictEqual(C.tour(f, { 0: { type: 'defend' } }).find(e => e.t === 'debut').c, 'h0');
+});
+
 test('les sorties mènent à une carte et à une porte qui existent', () => { for (const c of Object.values(cartes)) for (const z in c.sorties) { const [v, n] = c.sorties[z]; A.ok(trouve(c.id, z).length, c.id + ' ' + z); A.ok(cartes[v], v); A.ok(trouve(v, n).length || cartes[v].but, c.id + ' → ' + v + ' ' + n); } });
 test('tout est accessible : sorties, coffres, personnages, autels', () => { for (const c of Object.values(cartes)) { const T = ['myrto', 'python_vaincu', 'dorion', 'minotaure_vaincu', 'braise'], v = atteint(c.id, depart(c.id), T); for (const z in c.sorties) A.ok(trouve(c.id, z).some(p => v.has(p.join())), c.id + ' sortie ' + z); for (const q of [...(c.coffres || []), ...(c.pnj || []), ...(c.choses || [])]) A.ok(DS.some(d => v.has((q.x + E.DIR[d][0]) + ',' + (q.y + E.DIR[d][1])) || (q.auComptoir && v.has((q.x + 2 * E.DIR[d][0]) + ',' + (q.y + 2 * E.DIR[d][1])))), c.id + ' : ' + JSON.stringify([q.x, q.y, q.o || q.id || q.nom])); } });
 test('rien n’est posé dans un mur', () => { for (const c of Object.values(cartes)) for (const q of [...(c.coffres || []), ...(c.pnj || [])]) if (!q.auComptoir) A.ok(!E.mur(E.charge(c), q.x, q.y), c.id + ' ' + JSON.stringify([q.x, q.y, q.o || q.id])); });

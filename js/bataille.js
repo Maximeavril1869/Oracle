@@ -3,6 +3,17 @@ var Bataille = (function () {
   'use strict';
   const $ = Jeu.$, X = Exploration, pause = ms => Jeu.attends(Jeu.R.rapide ? ms * .5 : ms); let B = null, enCours = false, opt = {}, fond = null, ordres = {}, qui = -1, resoud = null, visee = null, fx = [], parts = [], dieu = null, temps = 0, W = 1, H = 1, anim = {}, sombre = 0, eti = {}, auto = false, invite = '';
   const G = () => Jeu.G, ref = u => u.camp + u.i, unite = r => (r[0] === 'e' ? B.E : B.H)[+r.slice(1)];
+  const ELEM = { argile: 'Argile', onde: 'Onde', souffle: 'Souffle', braise: 'Braise' };
+  /* dons craints (> 1) et dons auxquels il résiste (< 1) */
+  const affin = s => { const e = Object.entries(s.el || {}); return { craint: e.filter(z => z[1] > 1).map(z => z[0]), resiste: e.filter(z => z[1] < 1).map(z => z[0]) }; };
+  const puces = s => { const a = affin(s), p = (el, signe, cl) => '<em class="aff ' + cl + '" style="--c:' + X.COUL[el][1] + '">' + signe + ELEM[el] + '</em>'; return a.craint.map(el => p(el, '+', 'faible')).join('') + a.resiste.map(el => p(el, '−', 'resiste')).join(''); };
+  /* bandeau « ordre du tour » ; se garder fait passer en tête */
+  function frise(actif) {
+    const z = $('ordreTour'); if (!B || !B.liste) { z.hidden = true; return; }
+    const g = r => r[0] === 'h' && ordres[+r.slice(1)] && ordres[+r.slice(1)].type === 'defend' ? 1 : 0;
+    const L = B.liste.slice().sort((a, b) => g(b) - g(a)).filter(r => unite(r).pv > 0);
+    z.hidden = false; z.innerHTML = '<span class="t">Tour</span>' + L.map(r => { const u = unite(r); return '<span class="' + (u.camp === 'h' ? 'ami' : 'ennemi') + (r === actif ? ' joue' : '') + (u.etats.gele || u.etats.sommeil ? ' inerte' : '') + '">' + u.nom + '</span>'; }).join('');
+  }
   const ETATS = { boue: 'boue', trempe: 'trempé', gele: 'gelé', cuite: 'cuit', poussiere: 'aveuglé', poison: 'poison', sommeil: 'dort', garde: 'rempart', defend: 'garde', vif: 'vif', ardeur: 'ardeur', egide: 'égide' };
   async function lance(groupe, o) {
     opt = o; const g = G(), av = Son.enCours; let r; Son.joue('rencontre'); $('noir').className = 'eclair'; await Jeu.attends(60); $('noir').className = ''; await Jeu.attends(120); $('noir').className = 'oui'; await Jeu.attends(240);
@@ -16,9 +27,9 @@ var Bataille = (function () {
     }
     $('noir').className = 'oui'; await Jeu.attends(260); ferme(); Son.musique(av); X.maj(); $('noir').className = ''; await Jeu.attends(180); return r;
   }
-  function ferme() { enCours = false; document.body.classList.remove('enCombat'); $('combat').hidden = true; $('message').hidden = true; $('flottant').innerHTML = ''; X.taille(); }
+  function ferme() { enCours = false; $('ordreTour').hidden = true; document.body.classList.remove('enCombat'); $('combat').hidden = true; $('message').hidden = true; $('flottant').innerHTML = ''; X.taille(); }
   async function mene(groupe) {
-    const g = G(); g.eq.forEach(h => { if (h.pv <= 0 && !opt.boss) h.pv = 1; }); B = Combat.nouveau(g.eq, groupe, g); ordres = {}; fx = []; parts = []; anim = {}; dieu = null; visee = null; auto = false; eti = {}; sombre = 0; $('flottant').innerHTML = '';
+    const g = G(); g.eq.forEach(h => { if (h.pv <= 0 && !opt.boss) h.pv = 1; }); B = Combat.nouveau(g.eq, groupe, g); g.bestiaire = g.bestiaire || {}; groupe.forEach(id => { g.bestiaire[id] = 1; }); $('ordreTour').hidden = true; ordres = {}; fx = []; parts = []; anim = {}; dieu = null; visee = null; auto = false; eti = {}; sombre = 0; $('flottant').innerHTML = '';
     enCours = true; document.body.classList.add('enCombat'); $('combat').hidden = false; X.taille(); $('combat').innerHTML = '<div class="equipe"></div><div class="ordres"></div>'; fiches(); $('noir').className = '';
     message(groupe.length === 1 ? B.E[0].nom + ' surgit !' : 'Des ennemis surgissent !'); await pause(850);
     while (!B.fini) {
@@ -37,13 +48,13 @@ var Bataille = (function () {
 
   /* ---- choix des ordres ---- */
   function demande() {
-    ordres = {}; if (api.pilote) { ordres = api.pilote(B); return pause(20); } if (auto) { B.H.forEach((h, i) => { if (h.pv > 0) ordres[i] = { type: 'coup', cible: premier() }; }); peint('<button class="large" data-k="stop">Arrêter le combat automatique</button>', () => { auto = false; }); return pause(260); }
+    ordres = {}; if (api.pilote) { ordres = api.pilote(B); return pause(20); } B.liste = Combat.ordre(B).map(z => ref(z.u)); frise(); if (auto) { B.H.forEach((h, i) => { if (h.pv > 0) ordres[i] = { type: 'coup', cible: premier() }; }); peint('<button class="large" data-k="stop">Arrêter le combat automatique</button>', () => { auto = false; }); return pause(260); }
     return new Promise(r => { resoud = r; passe(0, 1); });
   }
   const premier = () => B.E.findIndex(e => e.pv > 0);
   function passe(i, s) {
     while (i >= 0 && i < B.H.length && (B.H[i].pv <= 0 || B.H[i].etats.sommeil || B.H[i].etats.gele)) i += s;
-    if (i >= B.H.length) { const r = resoud; resoud = null; visee = null; r('ok'); return; } if (i < 0) return passe(0, 1); qui = i; delete ordres[i]; racine();
+    if (i >= B.H.length) { const r = resoud; resoud = null; visee = null; r('ok'); return; } if (i < 0) return passe(0, 1); qui = i; delete ordres[i]; frise(); racine();
   }
   const premierActif = () => B.H.findIndex(h => h.pv > 0 && !h.etats.sommeil && !h.etats.gele);
   function engage(o) { ordres[qui] = o; visee = null; Son.joue('valide'); passe(qui + 1, 1); }
@@ -55,20 +66,22 @@ var Bataille = (function () {
     });
   }
   const COURT = { argile: 'Argile', onde: 'Onde', souffle: 'Souffle', braise: 'Braise', lumiere: 'Lumière' };
+  const faibles = el => { const n = [...new Set(B.E.filter(u => u.pv > 0 && u.s.el && u.s.el[el] > 1).map(u => u.s.nom))]; return n.length ? ' Point faible : ' + n.join(', ') + '.' : ''; };
   function liste(t) {
     const h = B.H[qui], g = G(); let L = [];
-    if (t === 'don') L = Combat.donsDe(h.h).map(d => { const D = Donnees.DONS[d]; return { id: d, nom: D.nom + ' · ' + D.cout, d: D.texte, off: h.pe < D.cout, cl: 'c-' + D.el, cible: D.cible }; });
+    if (t === 'don') L = Combat.donsDe(h.h).map(d => { const D = Donnees.DONS[d]; return { id: d, nom: D.nom + ' · ' + D.cout, d: D.texte + (D.p ? faibles(D.el) : ''), off: h.pe < D.cout, cl: 'c-' + D.el, el: D.p ? D.el : null, cible: D.cible }; });
     if (t === 'dieu') L = g.dieux.map(d => { const D = Donnees.DIEUX[d]; return { id: d, nom: D.nom + ' · ' + D.cout + ' de faveur', d: D.texte, off: g.faveur < D.cout, cible: D.cible }; });
     if (t === 'objet') L = Object.keys(g.objets).filter(o => g.objets[o] > 0 && ['soin', 'ranime'].includes(Donnees.OBJETS[o].type)).map(o => ({ id: o, nom: Donnees.OBJETS[o].nom + ' × ' + (g.objets[o] - Object.values(ordres).filter(z => z && z.type === 'objet' && z.id === o).length), off: g.objets[o] - Object.values(ordres).filter(z => z && z.type === 'objet' && z.id === o).length <= 0, d: Donnees.OBJETS[o].texte, cible: Donnees.OBJETS[o].type === 'ranime' ? 'ko' : 'ami' }));
     peint('<div class="invite"><span>' + (t === 'dieu' ? 'La faveur vient des combinaisons de dons.' : t === 'objet' && !L.length ? 'Le sac est vide.' : 'Choisis.') + '</span><button data-k="-1">Retour</button></div>' + L.map((z, i) => '<button class="large ' + (z.cl || '') + '" data-k="' + i + '"' + (z.off ? ' disabled' : '') + '>' + z.nom + '<small>' + z.d + '</small></button>').join(''), b => {
       const k = +b.dataset.k; if (k < 0) { Son.joue('annule'); racine(); return; } const z = L[k], fin = c => engage({ type: t, id: z.id, cible: c }); Son.joue('curseur');
-      if (z.cible === 'un') vise('e', fin, z.nom); else if (z.cible === 'ami') vise('h', fin, z.nom); else if (z.cible === 'ko') vise('ko', fin, z.nom); else fin(0);
+      if (z.cible === 'un') vise('e', fin, z.nom, z.el); else if (z.cible === 'ami') vise('h', fin, z.nom); else if (z.cible === 'ko') vise('ko', fin, z.nom); else fin(0);
     });
   }
-  function vise(camp, f, nom) {
+  const effet = (u, el) => { if (!el) return puces(u.s); const r = (u.s.el && u.s.el[el]) || 1; return r > 1 ? '<em class="aff faible" style="--c:var(--or)">Point faible</em>' : r < 1 ? '<em class="aff resiste">Résiste</em>' : 'Effet normal'; };
+  function vise(camp, f, nom, el) {
     const L = (camp === 'e' ? B.E : B.H).filter(u => camp === 'ko' ? u.pv <= 0 : u.pv > 0); if (camp === 'e' && L.length === 1) { f(L[0].i); return; }
     visee = { camp, f, L: L.map(u => u.i) }; message(camp === 'e' ? 'Touche une cible.' : 'Pour qui ?'); fiches(); etiquettes();
-    peint('<div class="invite"><span>' + (nom || 'Attaquer') + (L.length ? '' : ' : personne à relever.') + '</span><button data-k="-1">Retour</button></div>' + L.map(u => '<button data-k="' + u.i + '">' + u.nom + '<small>' + (camp === 'e' ? '' : u.pv + ' / ' + u.pvm) + '</small></button>').join(''), b => { const k = +b.dataset.k; if (k < 0) { Son.joue('annule'); racine(); } else f(k); });
+    peint('<div class="invite"><span>' + (nom || 'Attaquer') + (L.length ? '' : ' : personne à relever.') + '</span><button data-k="-1">Retour</button></div>' + L.map(u => '<button data-k="' + u.i + '">' + u.nom + '<small>' + (camp === 'e' ? effet(u, el) : u.pv + ' / ' + u.pvm) + '</small></button>').join(''), b => { const k = +b.dataset.k; if (k < 0) { Son.joue('annule'); racine(); } else f(k); });
   }
   function peint(html, f) { const o = $('combat').querySelector('.ordres'); o.innerHTML = html; o.scrollTop = 0; o.querySelectorAll('button').forEach(b => { b.type = 'button'; b.onclick = () => f(b); }); }
   function touche(e) { if (!visee || visee.camp !== 'e') return; const c = $('ecran').getBoundingClientRect(), x = (e.clientX - c.left) / c.width * W; let m = null, d = 1e9; for (const i of visee.L) { const z = Math.abs(place('e' + i).x - x); if (z < d) { d = z; m = i; } } if (m !== null && d < 60) visee.f(m); }
@@ -89,14 +102,14 @@ var Bataille = (function () {
   const centre = r => { const p = place(r); return { x: p.x, y: p.y - p.h * .55 }; };
   function flotte(r, t, cl) { const p = r === 'tous' ? { x: W / 2, y: H * .45 } : centre(r), s = document.createElement('span'); s.className = 'nb ' + (cl || ''); s.textContent = t; const larg = $('scene').clientWidth; s.style.left = Math.max(56, Math.min(larg - 56, X.versCss(p.x))) + 'px'; s.style.top = X.versCss(p.y - (cl === 'reac' ? 34 : 0)) + 'px'; $('flottant').append(s); setTimeout(() => s.remove(), 1300); }
   function etiquettes() {
-    B.E.forEach(u => { let e = eti[u.i]; if (!e) { e = eti[u.i] = document.createElement('div'); e.className = 'etq' + (u.boss ? ' boss' : ''); e.innerHTML = '<div class="jauge"><i></i></div><div class="b"></div>'; $('flottant').append(e); } const p = place(ref(u)); e.hidden = u.pv <= 0; e.style.left = X.versCss(p.x) + 'px'; e.style.top = Math.max(50, X.versCss(p.y - p.h) - 24) + 'px'; e.querySelector('i').style.width = Math.max(0, u.pv / u.pvm * 100) + '%'; e.querySelector('.b').innerHTML = badges(u).map(b => '<span>' + b + '</span>').join(''); e.classList.toggle('vise', !!(visee && visee.camp === 'e' && visee.L.includes(u.i))); });
+    B.E.forEach(u => { let e = eti[u.i]; if (!e) { e = eti[u.i] = document.createElement('div'); e.className = 'etq' + (u.boss ? ' boss' : ''); e.innerHTML = '<div class="jauge"><i></i></div><div class="a">' + puces(u.s) + '</div><div class="b"></div>'; $('flottant').append(e); } const p = place(ref(u)); e.hidden = u.pv <= 0; e.style.left = X.versCss(p.x) + 'px'; e.style.top = Math.max(50, X.versCss(p.y - p.h) - 24) + 'px'; e.querySelector('i').style.width = Math.max(0, u.pv / u.pvm * 100) + '%'; e.querySelector('.b').innerHTML = badges(u).map(b => '<span>' + b + '</span>').join(''); e.classList.toggle('vise', !!(visee && visee.camp === 'e' && visee.L.includes(u.i))); });
   }
 
   /* ---- mise en scène ---- */
   async function rejoue(L) {
     message('');
     for (const e of L) {
-      if (e.t === 'debut') { fiches(); continue; }
+      if (e.t === 'debut') { fiches(); frise(e.c); continue; }
       if (e.t === 'dit') { message(e.texte); await pause(620); }
       else if (e.t === 'info') { message(e.texte); await pause(900); }
       else if (e.t === 'coup') { message(e.texte); anim[e.de] = { t: temps, k: 'elan' }; await pause(230); const c = e.c || (e.de[0] === 'e' ? null : 'e0'); if (c) balafre(c); else B.H.forEach(h => h.pv > 0 && balafre(ref(h))); }
@@ -112,7 +125,7 @@ var Bataille = (function () {
       else if (e.t === 'ko') { const m = unite(e.c); anim[e.c] = { t: temps, k: 'ko' }; Son.joue('ko'); message(m.nom + (e.c[0] === 'h' ? ' s’effondre.' : ' est vaincu.')); maj(); await pause(520); }
       else if (e.t === 'releve') { delete anim[e.c]; maj(); }
     }
-    message(''); fiches();
+    message(''); $('ordreTour').hidden = true; fiches();
   }
   const maj = () => { fiches(); etiquettes(); }; let secoue = 0;
   function balafre(r) { const c = centre(r); fx.push({ k: 'coupe', x: c.x, y: c.y, t: temps, d: 220, s: Math.random() < .5 ? 1 : -1 }); }
@@ -150,6 +163,6 @@ var Bataille = (function () {
     if (u.etats.gele) { cx.fillStyle = 'rgba(150,220,255,.35)'; cx.fillRect(X0, Y0, a[2], hh); }
     if (r === 'h' + qui) { const b = 2 * Math.sin(temps / 160); cx.fillStyle = '#e6bd62'; cx.beginPath(); cx.moveTo(p.x - 6, Y0 - 12 + b); cx.lineTo(p.x + 6, Y0 - 12 + b); cx.lineTo(p.x, Y0 - 4 + b); cx.fill(); }
   }
-  const api = { pilote: null, lance, dessine, touche, get enCours() { return enCours; }, get B() { return B; } };
+  const api = { pilote: null, lance, dessine, touche, puces, get enCours() { return enCours; }, get B() { return B; } };
   return api;
 })();

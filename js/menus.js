@@ -30,20 +30,43 @@ var Menus = (function () {
   async function ouvrePartie(n) { Son.init(); Son.joue('valide'); Jeu.G = Jeu.charge(n); P.hidden = true; $('bas').hidden = false; Exploration.mode(); $('noir').className = 'oui'; Exploration.taille(); await Exploration.reprendPartie(); await Jeu.attends(80); $('noir').className = ''; }
 
   /* ---- menu ---- */
-  const ONG = [['equipe', 'Équipe'], ['sac', 'Sac'], ['oracle', 'Oracle'], ['sauver', 'Sauver'], ['options', 'Options']];
+  const ONG = [['equipe', 'Équipe'], ['sac', 'Sac'], ['bestiaire', 'Bestiaire'], ['aide', 'Aide'], ['oracle', 'Oracle'], ['sauver', 'Sauver'], ['options', 'Options']];
   function ouvre(o) { if (Jeu.occupe || Bataille.enCours) return; if (o) onglet = o; Son.joue('curseur'); Exploration.actif = false; page(); }
   function ferme() { P.hidden = true; Exploration.actif = true; Exploration.maj(); Exploration.taille(); }
   function page() {
     montre('<div class="onglets">' + ONG.map(([k, n]) => '<button data-o="' + k + '" class="' + (k === onglet ? 'ici' : '') + '">' + n + '</button>').join('') + '</div><div id="corps"></div><div class="pied"><button class="fort" data-f>Reprendre la partie</button></div>');
-    sur('[data-o]', b => { onglet = b.dataset.o; Son.joue('curseur'); page(); }); sur('[data-f]', ferme); PAGES[onglet]($('corps')); P.querySelectorAll('canvas[data-tete]').forEach(tete);
+    sur('[data-o]', b => { onglet = b.dataset.o; Son.joue('curseur'); page(); }); sur('[data-f]', ferme); PAGES[onglet]($('corps')); P.querySelectorAll('canvas[data-tete]').forEach(tete); P.querySelectorAll('canvas[data-bete]').forEach(bete);
   }
+  function bete(c) { const a = Atlas.monstres[c.dataset.bete], x = c.getContext('2d'); c.width = a[2]; c.height = a[3]; x.drawImage(Images.monstres, a[0], a[1], a[2], a[3], 0, 0, a[2], a[3]); }
   const barre = (v, m, c = '') => '<span class="jauge ' + c + '"><i style="width:' + Math.min(100, v / m * 100) + '%"></i></span>';
   const bonus = o => { const O = D.OBJETS[o]; return [['fo', 'force'], ['de', 'défense'], ['ma', 'pouvoir'], ['vi', 'vitesse']].filter(z => O[z[0]]).map(z => z[1] + ' +' + O[z[0]]).join(', ') || 'sans bonus'; };
   function but() {
     const f = G().flags;
     if (f.fin) return 'Chapitre I terminé. Le monde reste ouvert : autels cachés, coffres, monstres.'; if (f.echo_vaincue) return 'Rapporter la Voix à la Pythie, au temple de Delphes.'; if (f.minotaure_vaincu) return 'Franchir la dernière salle de Dédale.'; if (f.lion_vaincu) return 'Trouver le cœur du Labyrinthe, tout au nord de l’Arcadie. Des ronces en bouchent l’entrée.'; if (f.python_vaincu) return 'Passer le col au nord-est du sanctuaire et monter en Arcadie.'; if (f.dorion) return 'Atteindre le nid de Python.'; if (f.myrto) return 'Descendre dans l’antre, derrière la Pythie.'; if (f.argile) return f.depart ? 'Ouvrir la porte nord de Kalydra, puis livrer l’amphore au temple de Delphes.' : 'Parler à tante Agathe.'; if (f.depart) return 'Sortir du village par le nord. Le garde a l’air embêté.'; return 'Parler à tante Agathe.';
   }
+  /* monstres déjà affrontés ; les gardiens vaincus avant la version 4 sont retrouvés par les drapeaux */
+  function connus() {
+    const g = G(), b = g.bestiaire = g.bestiaire || {};
+    for (const [d, id] of [['python_vaincu', 'python'], ['lion_vaincu', 'lion'], ['minotaure_vaincu', 'minotaure'], ['echo_vaincue', 'echo']]) if (g.flags[d]) b[id] = 1;
+    return Object.keys(D.MONSTRES).filter(id => b[id]);
+  }
   const PAGES = {
+    bestiaire(z) {
+      const L = connus(), tous = Object.keys(D.MONSTRES).length;
+      z.innerHTML = '<p>' + L.length + ' sur ' + tous + ' créatures rencontrées.</p><p class="doux">+ : il craint ce don. − : il y résiste.</p>' + L.map(id => {
+        const M = D.MONSTRES[id], aff = Bataille.puces(M), coups = M.coups.map(c => c[0]).filter(c => c !== 'mord').map(c => D.COUPS[c].nom);
+        const notes = [M.boss ? 'Gardien : ne peut être ni endormi ni gelé, peut frapper deux fois.' : '', M.reflet ? 'Apprend le dernier don utilisé contre lui : change de don à chaque fois.' : ''].filter(Boolean).join(' ');
+        return '<div class="ligne bete"><canvas data-bete="' + id + '"></canvas><div><b>' + M.nom + '</b><br><span class="doux">Vie ' + M.pv + ' · Vitesse ' + M.vi + '</span><br>' + (aff || '<span class="doux">Aucune affinité</span>') + (coups.length ? '<br><span class="doux">En plus d’attaquer : ' + coups.join(', ') + '.</span>' : '') + (notes ? '<br><span class="doux">' + notes + '</span>' : '') + '</div></div>';
+      }).join('');
+    },
+    aide(z) {
+      const bloc = (t, L) => '<h2>' + t + '</h2>' + L.map(([n, d]) => '<p><b>' + n + '</b> : ' + d + '</p>').join('');
+      z.innerHTML = bloc('Qui attaque en premier ?', [['Vitesse', 'le plus rapide agit d’abord, héros et monstres mélangés. Chaque tour, la vitesse varie de 15 % en plus ou en moins.'], ['Ordre du tour', 'il est affiché en haut de l’écran de combat.'], ['Se garder', 'passe avant tout le monde.'], ['Gardiens', 'peuvent frapper deux fois, surtout quand ils sont blessés.']])
+        + bloc('Affinités', [['Point faible', 'un don craint fait plus de dégâts.'], ['Résistance', 'un don contré en fait moins.']])
+        + bloc('Combinaisons de dons', [['Onde puis Souffle', 'gèle : la cible perd son tour (pas les gardiens).'], ['Argile puis Souffle', 'aveugle : la cible rate plus souvent.'], ['Argile puis Braise', 'cuit : le prochain coup d’arme fait plus du double.'], ['Onde puis Braise', 'vapeur : dégâts augmentés de moitié.'], ['Argile puis Onde', 'coulée : dégâts augmentés.']])
+        + '<p class="doux">Chaque combinaison donne un point de faveur, pour invoquer un dieu.</p>'
+        + bloc('États', [['Boue', 'vitesse divisée par deux, vise moins bien.'], ['Poison', 'perd de la vie à chaque tour.'], ['Sommeil', 'ne joue pas, jusqu’à être frappé.']]);
+    },
     equipe(z) {
       z.innerHTML = '<p>' + but() + '</p>' + G().eq.map((h, i) => { const s = Combat.stats(h); return '<button class="ligne" data-h="' + i + '"><canvas data-tete="' + h.id + '"></canvas><div><b>' + D.HEROS[h.id].nom + '</b> <span class="doux">niveau ' + h.niv + '</span><br><span class="doux">Vie ' + h.pv + ' / ' + s.pv + ' · Énergie ' + h.pe + ' / ' + s.pe + '</span>' + barre(h.pv, s.pv) + barre(h.pe, s.pe, 'pe') + '</div></button>'; }).join('') + (G().dieux.length ? '<p class="doux">Faveur : ' + G().faveur + ' / ' + Combat.FAVEUR_MAX + ' · ' + G().dieux.map(d => D.DIEUX[d].nom).join(', ') + '</p>' : '');
       sur('[data-h]', b => heros(+b.dataset.h));

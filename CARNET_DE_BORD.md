@@ -30,3 +30,5 @@ Décisions pour la suite (26/12/2026) :
 - L'Égypte passe au chapitre V : changer l'annonce à la fin du chapitre I.
 - Mise en page iPad : plus tard.
 
+## 26/12/2026 — version 3
+- Sac rangé en rubriques : Soins, Armes, Tenues, Bijoux (les rubriques vides sont masquées).

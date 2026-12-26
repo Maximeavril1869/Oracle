@@ -49,7 +49,11 @@ var Menus = (function () {
       sur('[data-h]', b => heros(+b.dataset.h));
     },
     sac(z) {
-      const g = G(), L = Object.keys(g.objets).filter(o => g.objets[o] > 0); z.innerHTML = '<p>' + g.or + ' drachmes' + (g.encens > 0 ? ' · encens : ' + g.encens + ' pas' : '') + '</p>' + (L.length ? L.map(o => { const O = D.OBJETS[o], u = ['soin', 'ranime', 'calme'].includes(O.type); return '<div class="ligne"><div><b>' + O.nom + '</b> × ' + g.objets[o] + '<br><span class="doux">' + (O.texte || bonus(o)) + (O.qui ? ' · ' + D.HEROS[O.qui].nom : '') + '</span></div>' + (u ? '<button data-u="' + o + '">Utiliser</button>' : '') + '</div>'; }).join('') : '<p class="doux">Rien pour le moment.</p>');
+      const g = G(), L = Object.keys(g.objets).filter(o => g.objets[o] > 0);
+      const RUB = [['Soins', ['soin', 'ranime', 'calme']], ['Armes', ['arme']], ['Tenues', ['habit']], ['Bijoux', ['bijou']]];
+      const ligne = o => { const O = D.OBJETS[o], u = ['soin', 'ranime', 'calme'].includes(O.type); return '<div class="ligne"><div><b>' + O.nom + '</b> × ' + g.objets[o] + '<br><span class="doux">' + (O.texte || bonus(o)) + (O.qui ? ' · ' + D.HEROS[O.qui].nom : '') + '</span></div>' + (u ? '<button data-u="' + o + '">Utiliser</button>' : '') + '</div>'; };
+      // Une rubrique par sorte d’objet ; les rubriques vides ne s’affichent pas.
+      z.innerHTML = '<p>' + g.or + ' drachmes' + (g.encens > 0 ? ' · encens : ' + g.encens + ' pas' : '') + '</p>' + (L.length ? RUB.map(([nom, types]) => { const R = L.filter(o => types.includes(D.OBJETS[o].type)); return R.length ? '<h2>' + nom + '</h2>' + R.map(ligne).join('') : ''; }).join('') : '<p class="doux">Rien pour le moment.</p>');
       sur('[data-u]', b => { const o = b.dataset.u, O = D.OBJETS[o]; if (O.type === 'calme') { g.objets[o]--; g.encens = (g.encens || 0) + O.pas; Son.joue('soin'); page(); } else cible(O.nom, h => { const s = Combat.stats(h); if (O.ranime ? h.pv > 0 : h.pv <= 0 || (O.soin && h.pv >= s.pv) || (O.pe && h.pe >= s.pe) || O.guerit) { Son.joue('rate'); return; } g.objets[o]--; if (O.ranime) h.pv = Math.round(s.pv * O.ranime); if (O.soin) h.pv = Math.min(s.pv, h.pv + O.soin); if (O.pe) h.pe = Math.min(s.pe, h.pe + O.pe); Son.joue('soin'); }, () => g.objets[o] > 0); });
     },
     oracle(z) {

@@ -11,9 +11,11 @@ var Bataille = (function () {
   function frise(actif) {
     const z = $('ordreTour'); if (!B || !B.liste) { z.hidden = true; return; }
     const g = r => r[0] === 'h' && ordres[+r.slice(1)] && ordres[+r.slice(1)].type === 'defend' ? 1 : 0;
-    const L = B.liste.slice().sort((a, b) => g(b) - g(a)).filter(r => unite(r).pv > 0);
-    z.hidden = false; z.innerHTML = '<span class="t">Tour</span>' + L.map(r => { const u = unite(r); return '<span class="' + (u.camp === 'h' ? 'ami' : 'ennemi') + (r === actif ? ' joue' : '') + (u.etats.gele || u.etats.sommeil ? ' inerte' : '') + '">' + u.nom + '</span>'; }).join('');
+    const L = B.liste.slice().sort((a, b) => g(b) - g(a)).filter(r => v(unite(r)).pv > 0);
+    z.hidden = false; z.innerHTML = '<span class="t">Tour</span>' + L.map(r => { const u = unite(r); return '<span class="' + (u.camp === 'h' ? 'ami' : 'ennemi') + (r === actif ? ' joue' : '') + (v(u).etats.gele || v(u).etats.sommeil ? ' inerte' : '') + '">' + u.nom + '</span>'; }).join('');
   }
+  /* ce qui est affiché pendant qu'un tour se rejoue : l'état à cet instant, pas le résultat final */
+  let vue = null; const v = u => (vue && vue[ref(u)]) || u;
   const ETATS = { boue: 'boue', trempe: 'trempé', gele: 'gelé', cuite: 'cuit', poussiere: 'aveuglé', poison: 'poison', sommeil: 'dort', garde: 'rempart', defend: 'garde', vif: 'vif', ardeur: 'ardeur', egide: 'égide' };
   async function lance(groupe, o) {
     opt = o; const g = G(), av = Son.enCours; let r; Son.joue('rencontre'); $('noir').className = 'eclair'; await Jeu.attends(60); $('noir').className = ''; await Jeu.attends(120); $('noir').className = 'oui'; await Jeu.attends(240);
@@ -29,12 +31,12 @@ var Bataille = (function () {
   }
   function ferme() { enCours = false; $('ordreTour').hidden = true; document.body.classList.remove('enCombat'); $('combat').hidden = true; $('message').hidden = true; $('flottant').innerHTML = ''; X.taille(); }
   async function mene(groupe) {
-    const g = G(); g.eq.forEach(h => { if (h.pv <= 0 && !opt.boss) h.pv = 1; }); B = Combat.nouveau(g.eq, groupe, g); g.bestiaire = g.bestiaire || {}; groupe.forEach(id => { g.bestiaire[id] = 1; }); $('ordreTour').hidden = true; ordres = {}; fx = []; parts = []; anim = {}; dieu = null; visee = null; auto = false; eti = {}; sombre = 0; $('flottant').innerHTML = '';
+    const g = G(); g.eq.forEach(h => { if (h.pv <= 0 && !opt.boss) h.pv = 1; }); vue = null; B = Combat.nouveau(g.eq, groupe, g); g.bestiaire = g.bestiaire || {}; groupe.forEach(id => { g.bestiaire[id] = 1; }); $('ordreTour').hidden = true; ordres = {}; fx = []; parts = []; anim = {}; dieu = null; visee = null; auto = false; eti = {}; sombre = 0; $('flottant').innerHTML = '';
     enCours = true; document.body.classList.add('enCombat'); $('combat').hidden = false; X.taille(); $('combat').innerHTML = '<div class="equipe"></div><div class="ordres"></div>'; fiches(); $('noir').className = '';
     message(groupe.length === 1 ? B.E[0].nom + ' surgit !' : 'Des ennemis surgissent !'); await pause(850);
     while (!B.fini) {
       const o = await demande(); if (o === 'fuite') { const s = Math.random() < .8; message(s ? 'Vous prenez la fuite.' : 'Impossible de fuir !'); Son.joue(s ? 'fuite' : 'rate'); await pause(750); if (s) return 'fuite'; }
-      $('combat').querySelector('.ordres').innerHTML = ''; qui = -1; invite = ''; await rejoue(Combat.tour(B, o === 'fuite' ? {} : ordres));
+      $('combat').querySelector('.ordres').innerHTML = ''; qui = -1; invite = ''; vue = Combat.photo(B); await rejoue(Combat.tour(B, o === 'fuite' ? {} : ordres));
       if (Object.keys(ordres).length === 0 && B.tour > 99) break;
     }
     if (B.fini === 'perdu') return 'perdu';
@@ -87,7 +89,7 @@ var Bataille = (function () {
   function touche(e) { if (!visee || visee.camp !== 'e') return; const c = $('ecran').getBoundingClientRect(), x = (e.clientX - c.left) / c.width * W; let m = null, d = 1e9; for (const i of visee.L) { const z = Math.abs(place('e' + i).x - x); if (z < d) { d = z; m = i; } } if (m !== null && d < 60) visee.f(m); }
   const badges = u => Object.keys(u.etats).map(e => ETATS[e]).filter(Boolean);
   function fiches() {
-    const z = $('combat').querySelector('.equipe'); if (!z) return; z.innerHTML = B.H.map((h, i) => { const m = h.pvm, p = h.s.pe; return '<button type="button" class="fiche' + (i === qui ? ' actif' : '') + (h.pv <= 0 ? ' ko' : '') + (visee && visee.camp !== 'e' && visee.L.includes(i) ? ' vise' : '') + '" data-i="' + i + '"><b>' + h.nom + '</b>' + h.pv + ' / ' + m + '<span class="jauge' + (h.pv < m * .3 ? ' bas' : '') + '"><i style="width:' + h.pv / m * 100 + '%"></i></span><span class="jauge pe"><i style="width:' + Math.min(100, h.pe / p * 100) + '%"></i></span><em>' + (badges(h).join(' ') || '') + '</em></button>'; }).join('');
+    const z = $('combat').querySelector('.equipe'); if (!z) return; z.innerHTML = B.H.map((h, i) => { const m = h.pvm, p = h.s.pe, q = v(h); return '<button type="button" class="fiche' + (i === qui ? ' actif' : '') + (q.pv <= 0 ? ' ko' : '') + (visee && visee.camp !== 'e' && visee.L.includes(i) ? ' vise' : '') + '" data-i="' + i + '"><b>' + h.nom + '</b>' + q.pv + ' / ' + m + '<span class="jauge' + (q.pv < m * .3 ? ' bas' : '') + '"><i style="width:' + q.pv / m * 100 + '%"></i></span><span class="jauge pe"><i style="width:' + Math.min(100, q.pe / p * 100) + '%"></i></span><em>' + (badges(q).join(' ') || '') + '</em></button>'; }).join('');
     z.querySelectorAll('button').forEach(b => { b.onclick = () => { if (visee && visee.camp !== 'e' && visee.L.includes(+b.dataset.i)) visee.f(+b.dataset.i); }; });
   }
   function message(t) { const m = $('message'); m.hidden = !t; m.textContent = t; }
@@ -102,13 +104,14 @@ var Bataille = (function () {
   const centre = r => { const p = place(r); return { x: p.x, y: p.y - p.h * .55 }; };
   function flotte(r, t, cl) { const p = r === 'tous' ? { x: W / 2, y: H * .45 } : centre(r), s = document.createElement('span'); s.className = 'nb ' + (cl || ''); s.textContent = t; const larg = $('scene').clientWidth; s.style.left = Math.max(56, Math.min(larg - 56, X.versCss(p.x))) + 'px'; s.style.top = X.versCss(p.y - (cl === 'reac' ? 34 : 0)) + 'px'; $('flottant').append(s); setTimeout(() => s.remove(), 1300); }
   function etiquettes() {
-    B.E.forEach(u => { let e = eti[u.i]; if (!e) { e = eti[u.i] = document.createElement('div'); e.className = 'etq' + (u.boss ? ' boss' : ''); e.innerHTML = '<div class="jauge"><i></i></div><div class="a">' + puces(u.s) + '</div><div class="b"></div>'; $('flottant').append(e); } const p = place(ref(u)); e.hidden = u.pv <= 0; e.style.left = X.versCss(p.x) + 'px'; e.style.top = Math.max(50, X.versCss(p.y - p.h) - 24) + 'px'; e.querySelector('i').style.width = Math.max(0, u.pv / u.pvm * 100) + '%'; e.querySelector('.b').innerHTML = badges(u).map(b => '<span>' + b + '</span>').join(''); e.classList.toggle('vise', !!(visee && visee.camp === 'e' && visee.L.includes(u.i))); });
+    B.E.forEach(u => { let e = eti[u.i]; if (!e) { e = eti[u.i] = document.createElement('div'); e.className = 'etq' + (u.boss ? ' boss' : ''); e.innerHTML = '<div class="jauge"><i></i></div><div class="a">' + puces(u.s) + '</div><div class="b"></div>'; $('flottant').append(e); } const p = place(ref(u)), q = v(u); e.hidden = q.pv <= 0; e.style.left = X.versCss(p.x) + 'px'; e.style.top = Math.max(50, X.versCss(p.y - p.h) - 24) + 'px'; e.querySelector('i').style.width = Math.max(0, q.pv / u.pvm * 100) + '%'; e.querySelector('.b').innerHTML = badges(q).map(b => '<span>' + b + '</span>').join(''); e.classList.toggle('vise', !!(visee && visee.camp === 'e' && visee.L.includes(u.i))); });
   }
 
   /* ---- mise en scène ---- */
   async function rejoue(L) {
     message('');
     for (const e of L) {
+      if (e.vu) vue = e.vu;
       if (e.t === 'debut') { fiches(); frise(e.c); continue; }
       if (e.t === 'dit') { message(e.texte); await pause(620); }
       else if (e.t === 'info') { message(e.texte); await pause(900); }
@@ -125,7 +128,7 @@ var Bataille = (function () {
       else if (e.t === 'ko') { const m = unite(e.c); anim[e.c] = { t: temps, k: 'ko' }; Son.joue('ko'); message(m.nom + (e.c[0] === 'h' ? ' s’effondre.' : ' est vaincu.')); maj(); await pause(520); }
       else if (e.t === 'releve') { delete anim[e.c]; maj(); }
     }
-    message(''); $('ordreTour').hidden = true; fiches();
+    vue = null; message(''); $('ordreTour').hidden = true; fiches(); etiquettes();
   }
   const maj = () => { fiches(); etiquettes(); }; let secoue = 0;
   function balafre(r) { const c = centre(r); fx.push({ k: 'coupe', x: c.x, y: c.y, t: temps, d: 220, s: Math.random() < .5 ? 1 : -1 }); }
@@ -154,13 +157,13 @@ var Bataille = (function () {
     parts = parts.filter(p => t - p.n < p.v); for (const p of parts) { const a = t - p.n; if (a < 0) continue; cx.globalAlpha = Math.min(1, 1.7 * (1 - a / p.v)); cx.fillStyle = p.c; cx.fillRect(Math.round(p.x + p.vx * a), Math.round(p.y + p.vy * a + (p.g || 0) * a * a), p.l, p.l); } cx.globalAlpha = 1; cx.restore();
   }
   function unDessin(cx, u, n) {
-    const r = ref(u), p = place(r), a = Atlas.monstres[n], A = anim[r], q = A ? temps - A.t : 1e9; let dx = 0, dy = 0, al = 1, bl = false; if (!a) return;
-    if (u.pv <= 0) { if (u.camp === 'h') { al = .35; dy = 26; } else { if (!A || A.k !== 'ko' || q > 520) return; al = 1 - q / 520; dy = q * .03; bl = q % 120 < 60; } }
+    const r = ref(u), p = place(r), a = Atlas.monstres[n], A = anim[r], q = A ? temps - A.t : 1e9; let dx = 0, dy = 0, al = 1, bl = false; if (!a) return; const q0 = v(u);
+    if (q0.pv <= 0) { if (u.camp === 'h') { al = .35; dy = 26; } else { if (!A || A.k !== 'ko' || q > 520) return; al = 1 - q / 520; dy = q * .03; bl = q % 120 < 60; } }
     else if (A) { const s = u.camp === 'e' ? 1 : -1; if (A.k === 'elan' && q < 360) dy = s * Math.sin(q / 360 * Math.PI) * 24; if (A.k === 'touche' && q < 300) { dx = Math.sin(q * .09) * 5 * (1 - q / 300); bl = q < 90 || q > 150 && q < 200; } if (A.k === 'incante' && q < 520) { dy = -Math.sin(q / 520 * Math.PI) * 6; cx.fillStyle = A.c; cx.globalAlpha = .4 * (1 - q / 520); cx.beginPath(); cx.ellipse(p.x, p.y - 6, 26 + q * .05, 9 + q * .014, 0, 0, 7); cx.fill(); cx.globalAlpha = 1; } }
-    const vol = u.camp === 'e' && ['harpie', 'stymphale', 'ombre', 'echo'].includes(u.id), resp = u.pv > 0 && !u.etats.gele ? Math.sin(temps / (u.camp === 'e' ? 460 : 540) + u.i * 1.7) : 0, et = u.camp === 'e' ? resp * 1.6 : resp * .9;
+    const vol = u.camp === 'e' && ['harpie', 'stymphale', 'ombre', 'echo'].includes(u.id), resp = q0.pv > 0 && !q0.etats.gele ? Math.sin(temps / (u.camp === 'e' ? 460 : 540) + u.i * 1.7) : 0, et = u.camp === 'e' ? resp * 1.6 : resp * .9;
     if (u.camp === 'e') { cx.fillStyle = 'rgba(10,6,30,' + .34 * al + ')'; cx.beginPath(); cx.ellipse(p.x, p.y - 2, p.l * .42, 8, 0, 0, 7); cx.fill(); if (vol) dy -= 10 + resp * 3; }
     cx.globalAlpha = al; const X0 = Math.round(p.x - a[2] / 2 + dx), Y0 = Math.round(p.y - a[3] + dy - et), hh = Math.round(a[3] + et); if (bl) cx.drawImage(blanc(n), X0, Y0, a[2], hh); else cx.drawImage(Images.monstres, a[0], a[1], a[2], a[3], X0, Y0, a[2], hh); cx.globalAlpha = 1;
-    if (u.etats.gele) { cx.fillStyle = 'rgba(150,220,255,.35)'; cx.fillRect(X0, Y0, a[2], hh); }
+    if (q0.etats.gele) { cx.fillStyle = 'rgba(150,220,255,.35)'; cx.fillRect(X0, Y0, a[2], hh); }
     if (r === 'h' + qui) { const b = 2 * Math.sin(temps / 160); cx.fillStyle = '#e6bd62'; cx.beginPath(); cx.moveTo(p.x - 6, Y0 - 12 + b); cx.lineTo(p.x + 6, Y0 - 12 + b); cx.lineTo(p.x, Y0 - 4 + b); cx.fill(); }
   }
   const api = { pilote: null, lance, dessine, touche, puces, get enCours() { return enCours; }, get B() { return B; } };

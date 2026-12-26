@@ -10,6 +10,13 @@ function atteint(id, dep, flags, libre) {
 }
 const trouve = (id, z) => { const r = []; cartes[id].plan.forEach((l, y) => { for (let x = 0; x < l.length; x++) if (l[x] === z) r.push([x, y]); }); return r; };
 const depart = id => trouve(id, '1')[0];
+test('combat : chaque événement porte l’état de son instant, pas celui de la fin du tour', () => {
+  const eq = [C.heros('nikias', 1)], f = C.nouveau(eq, ['sanglier'], { objets: {}, faveur: 0, dieux: [] }, () => .5), avant = eq[0].pv;
+  const L = C.tour(f, { 0: { type: 'coup', cible: 0 } }), coup = L.find(e => e.t === 'degats' && e.c === 'h0');
+  A.ok(eq[0].pv < avant); A.strictEqual(L[0].vu.h0.pv, avant); A.strictEqual(coup.vu.h0.pv, avant - coup.v);
+  A.ok(L.slice(0, L.indexOf(coup)).every(e => e.vu.h0.pv === avant));
+});
+
 test('combat : l’ordre annoncé est celui joué, et se garder passe devant', () => {
   const eq = [C.heros('nikias', 1)], f = C.nouveau(eq, ['vipere', 'sanglier'], { objets: {}, faveur: 0, dieux: [] }, () => .5);
   const annonce = C.ordre(f).map(z => z.u.camp + z.u.i), joue = C.tour(f, { 0: { type: 'coup', cible: 0 } }).filter(e => e.t === 'debut').map(e => e.c);

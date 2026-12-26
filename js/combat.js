@@ -36,6 +36,13 @@
     return { E, H, ctx, alea: alea || Math.random, tour: 0, fini: null, dernier: null };
   }
   const vivants = l => l.filter(x => x.pv > 0);
+  /* Le tour est calculé d'un coup puis rejoué à l'écran : chaque événement emporte l'état au moment où il se produit. */
+  const photo = C => { const p = {}; for (const u of [...C.H, ...C.E]) p[u.camp + u.i] = { pv: u.pv, pe: u.pe, pvm: u.pvm, etats: Object.assign({}, u.etats) }; return p; };
+  function journal(C) {
+    const a = [];
+    Object.defineProperty(a, 'push', { value: (...x) => { for (const e of x) if (!e.vu) e.vu = photo(C); return Array.prototype.push.apply(a, x); } });
+    return a;
+  }
   const va = (C, a, b) => a + (b - a) * C.alea();
   function touche(C, src, cib, base, el, ev, o = {}) {
     let v = base;
@@ -89,7 +96,7 @@
 
   /* action héros : {type:'coup'|'don'|'dieu'|'objet'|'defend', id, cible} */
   function agitHeros(C, u, A) {
-    const ev = [];
+    const ev = journal(C);
     if (A.type === 'defend') { u.etats.defend = 1; ev.push({ t: 'dit', texte: u.nom + ' se met en garde.' }); return ev; }
     if (A.type === 'coup') { const c = cibleVive(C, 'e', A.cible); if (!c) return ev; ev.push({ t: 'coup', de: ref(u), c: ref(c), texte: u.nom + ' attaque !' }); physique(C, u, c, 1, ev); return ev; }
     if (A.type === 'objet') {
@@ -113,7 +120,7 @@
     return ev;
   }
   function agitMonstre(C, u) {
-    const ev = [], H = vivants(C.H); if (!H.length) return ev;
+    const ev = journal(C), H = vivants(C.H); if (!H.length) return ev;
     let l = u.s.coups.filter(c => !(COUP(c[0]).effet && u.etats.ardeur)), T = l.reduce((a, c) => a + c[1], 0), r = C.alea() * T, id = l[0][0];
     for (const c of l) { r -= c[1]; if (r <= 0) { id = c[0]; break; } }
     const K = COUP(id), c = H[Math.floor(C.alea() * H.length)];
@@ -134,14 +141,14 @@
   }
   /* joue un tour complet ; ordres[i] = action du héros i. Renvoie la suite des événements. */
   function tour(C, ordres) {
-    const suite = []; C.tour++;
+    const suite = journal(C); C.tour++;
     C.H.forEach((h, i) => { if (h.pv > 0 && ordres[i] && ordres[i].type === 'defend') h.etats.defend = 1; });
     // Se garder fait passer devant tout le monde ; sinon l'ordre est celui annoncé au début du tour.
     const garde = u => u.camp === 'h' && ordres[u.i] && ordres[u.i].type === 'defend' ? 99 : 0;
     const O = (C.roll || ordre(C)).filter(z => z.u.pv > 0).map(z => ({ u: z.u, v: z.v + garde(z.u) })).sort((a, b) => b.v - a.v); C.roll = null;
     for (const { u } of O) {
       if (C.fini) break; if (u.pv <= 0) continue;
-      let ev = [{ t: 'debut', c: ref(u) }];
+      let ev = journal(C); ev.push({ t: 'debut', c: ref(u) });
       if (u.etats.gele) { delete u.etats.gele; ev.push({ t: 'dit', texte: u.nom + ' est gelé.' }, { t: 'etat', c: ref(u), e: 'gele', fin: true }); }
       else if (u.etats.sommeil) { ev.push({ t: 'dit', texte: u.nom + ' dort.' }); }
       else if (u.camp === 'h') { if (ordres[u.i]) ev = ev.concat(agitHeros(C, u, ordres[u.i])); }
@@ -158,6 +165,6 @@
     return suite;
   }
   function butin(C) { return { xp: C.E.reduce((a, e) => a + e.s.xp, 0), or: C.E.reduce((a, e) => a + e.s.or, 0) }; }
-  const api = { FAVEUR_MAX, NIVMAX, xpPour, heros, stats, donsDe, gagneXp, nouveau, ordre, tour, butin, vivants };
+  const api = { FAVEUR_MAX, NIVMAX, xpPour, heros, stats, donsDe, gagneXp, nouveau, ordre, photo, tour, butin, vivants };
   if (typeof module !== 'undefined') module.exports = api; else racine.Combat = api;
 })(this);

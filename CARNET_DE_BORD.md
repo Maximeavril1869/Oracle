@@ -37,3 +37,6 @@ Décisions pour la suite (26/12/2026) :
 - Ordre du tour tiré au début de chaque tour (`Combat.ordre`) et affiché en haut du combat.
 - Affinités visibles en combat (sous les monstres, au choix de la cible, dans la liste des dons).
 - Menu : onglets Bestiaire (créatures rencontrées, `G.bestiaire` dans la sauvegarde) et Aide (règles de combat).
+
+## 26/12/2026 — version 5
+- Correction : en combat, les barres de vie, d'énergie et les états affichaient le résultat de la fin du tour avant que les coups soient montrés (présent depuis la version 1).

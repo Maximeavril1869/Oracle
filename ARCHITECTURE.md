@@ -49,3 +49,4 @@ tests/                node --test tests/*.test.js ; tests/e2e/*.py (Playwright)
 - `Combat.ordre(C)` tire l'ordre du tour (`C.roll`) ; `Combat.tour` le consomme. L'affichage est `frise()` dans `js/bataille.js`.
 - Affinités : `el` des monstres (`js/donnees.js`), rendues par `Bataille.puces`.
 - `G.bestiaire` : identifiants des monstres affrontés. Les règles écrites dans l'onglet Aide (`js/menus.js`) sont à tenir à jour avec `js/combat.js`.
+- Affichage pendant un tour : chaque événement porte `vu` (état à cet instant, `Combat.photo`) ; `js/bataille.js` lit les unités à travers `v(u)`.

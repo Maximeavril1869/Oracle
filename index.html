@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17122b">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Oracle">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>Oracle</title>
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div id="app">
+  <header class="barre"><span id="lieu">Oracle</span><span id="bourse"></span><button id="bMenu" type="button">Menu</button></header>
+  <section id="scene"><canvas id="ecran"></canvas><div id="flottant"></div><div id="banniere" hidden></div><div id="message" hidden></div><div id="noir"></div>
+    <div id="dial" hidden><canvas id="portrait" width="24" height="24"></canvas><div><b id="qui"></b><p id="dit"></p></div><i id="suite"></i></div>
+    <div id="choix" hidden></div>
+  </section>
+  <section id="bas">
+    <div id="commandes"><div id="dons"></div><div class="manette"><div id="croix" aria-label="Croix directionnelle"><i class="h"></i><i class="d"></i><i class="b"></i><i class="g"></i><span></span></div><div class="ab"><button id="bB" type="button" aria-label="Annuler ou menu">B</button><button id="bA" type="button" aria-label="Agir">A</button></div></div></div>
+    <div id="combat" hidden></div>
+  </section>
+  <main id="plein" hidden></main>
+</div>
+<script>window.APP_VERSION = '1';</script>
+<script src="js/atlas.js?v=1"></script>
+<script src="js/donnees.js?v=1"></script>
+<script src="js/combat.js?v=1"></script>
+<script src="js/enigme.js?v=1"></script>
+<script src="js/cartes.js?v=1"></script>
+<script src="js/son.js?v=1"></script>
+<script src="js/jeu.js?v=1"></script>
+<script src="js/exploration.js?v=1"></script>
+<script src="js/bataille.js?v=1"></script>
+<script src="js/menus.js?v=1"></script>
+</body>
+</html>

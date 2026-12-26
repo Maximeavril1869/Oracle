@@ -8,7 +8,7 @@ Fait :
 - Moteur d'énigmes à quatre dons qui se combinent : l'argile crue se dissout dans l'eau, cuit au feu, glisse au vent.
 - 12 salles, cherchées par ordinateur puis triées ; chacune a sa plus courte solution enregistrée, contrôlée par les tests.
 - Combat au tour par tour avec réactions entre dons, faveur et quatre dieux ; 11 monstres, 4 gardiens.
-- 31 cartes, histoire complète du réveil à l'épilogue, choix final, 3 boutiques, 25 coffres.
+- 31 cartes, histoire complète du réveil à l'épilogue, choix final, 3 boutiques, 26 coffres.
 - Dessins calculés par code, 11 musiques originales synthétisées.
 - Sauvegarde automatique, trois emplacements, fil d'Ariane, murmures et visions.
 

@@ -38,17 +38,6 @@ button:disabled { opacity: .42; }
 #dons button small { position: absolute; right: 5px; top: 3px; font-size: 13px; background: var(--creux); border-radius: 8px; padding: 0 6px; }
 #dons .arme { box-shadow: 0 0 0 3px #fff; }
 .c-argile { border-color: var(--terre) !important; background: #4a2a26 !important; } .c-onde { border-color: var(--onde) !important; background: #1e3560 !important; } .c-souffle { border-color: var(--vent) !important; background: #22443c !important; } .c-braise { border-color: var(--feu) !important; background: #561f2a !important; }
-.manette { display: flex; justify-content: space-between; align-items: center; padding: 12px 4px 0; }
-#croix { width: 158px; height: 158px; border-radius: 50%; position: relative; background: #1e1838; border: 1.5px solid var(--bord); touch-action: none; }
-#croix i { position: absolute; width: 48px; height: 50px; background: #3c3263; border: 1.5px solid #5e5190; }
-#croix .h { left: 53px; top: 6px; border-radius: 9px 9px 0 0; border-bottom: 0; } #croix .b { left: 53px; bottom: 6px; border-radius: 0 0 9px 9px; border-top: 0; } #croix .g { top: 53px; left: 6px; width: 50px; height: 48px; border-radius: 9px 0 0 9px; border-right: 0; } #croix .d { top: 53px; right: 6px; width: 50px; height: 48px; border-radius: 0 9px 9px 0; border-left: 0; }
-#croix span { position: absolute; left: 53px; top: 53px; width: 48px; height: 48px; background: #3c3263; }
-#croix[data-d=h] .h, #croix[data-d=b] .b, #croix[data-d=g] .g, #croix[data-d=d] .d { background: var(--or); }
-.ab { display: flex; gap: 14px; align-items: center; }
-.ab button { border-radius: 50%; padding: 0; font-size: 22px; touch-action: none; }
-#bA { width: 84px; height: 84px; background: #7a3440; border-color: #c0606a; margin-bottom: 26px; } #bB { width: 62px; height: 62px; background: #3c3263; margin-top: 40px; }
-#bA:active, #bB:active { filter: brightness(1.35); }
-body.toucher .manette { display: none; }
 body.enCombat #commandes, body.enCombat #bMenu { display: none; }
 /* combat */
 #combat { padding: 8px 10px 10px; height: 316px; display: flex; flex-direction: column; gap: 8px; }
@@ -85,5 +74,5 @@ body.enCombat #message { top: 52px; }
 .rang { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .segments { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-bottom: 12px; } .segments .ici { border-color: var(--or); background: #3d3160; }
 #titre { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; margin: -20px -14px -12px; padding: 0 22px 26px; background: #24184a center 22% / cover no-repeat; image-rendering: pixelated; position: relative; min-height: 560px; }
 #titre h1 { font-size: 62px; letter-spacing: .12em; text-align: center; margin: 0 0 2px; color: #ffe9b8; text-shadow: 0 3px 0 #7a3a4a; font-weight: 500; } #titre p { text-align: center; color: #f0dcc8; } #titre .pied { margin-top: 26px; } #titre canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; z-index: 0; } #titre > :not(canvas) { position: relative; z-index: 1; }
-@media (max-height: 720px) { #croix { transform: scale(.88); margin: -8px 0 -8px -8px; } #combat { height: 262px; } .barre { padding-top: 8px; } }
+@media (max-height: 720px) { #combat { height: 262px; } .barre { padding-top: 8px; } }
 @media (min-width: 700px) { #app { max-width: 620px; } }

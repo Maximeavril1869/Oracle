@@ -3,7 +3,7 @@ var Jeu = (function () {
   'use strict';
   const $ = i => document.getElementById(i), attends = ms => new Promise(r => setTimeout(r, ms / (window.VITESSE || 1)));
   const CLE = 'oracle_partie_', CREG = 'oracle_reglages_v1';
-  const R = Object.assign({ cmd: 'croix', musique: true, sons: true, rapide: false }, lis(CREG) || {});
+  const R = Object.assign({ musique: true, sons: true, rapide: false }, lis(CREG) || {});
   let G = null, occupe = 0;
   function lis(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function ecris(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }

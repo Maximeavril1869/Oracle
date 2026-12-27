@@ -45,3 +45,9 @@ Décisions pour la suite (26/12/2026) :
 - Vérifié : version 5, 12 tests sur 12, aucune autre branche que `main`.
 - Maxime joue au chapitre I (combat contre Python) ; bloqué à la salle des souffles : **ne pas lui donner la solution**.
 - Avant de commencer le chapitre II : lui demander de passer sur Opus, réflexion moyenne, et attendre son « fait ».
+
+## 27/12/2026 — version 6
+- Demande de Maxime : plus de croix ni de boutons A et B, comme dans Rouille. Tout se fait au toucher, le réglage « Commandes » disparaît, l'image gagne la place.
+- Nouveau : doigt gardé posé, Nikias marche vers lui (`suit` dans `js/exploration.js`), sans jamais pousser de bloc ni agir.
+- Un don se vise toujours : bouton, puis direction. Visé pendant un pas, il part à la fin du pas.
+- Toucher Nikias agit devant lui. Textes de l'histoire et onglet Aide adaptés. Le clavier reste utilisable sur ordinateur.

@@ -129,8 +129,9 @@ var Exploration = (function () {
   }
   const dirVers = (x, y) => { const dx = x - h.x, dy = y - h.y; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'd' : 'g') : (dy > 0 ? 'b' : 'h'); };
   function touche(x, y) {
-    if (vise) { const d = vise; vise = null; maj(); if (x !== h.x || y !== h.y) don(d, dirVers(x, y)); return; }
+    if (vise) { if (h.a || temps < gele) { but = [x, y]; return; } const d = vise; vise = null; maj(); if (x !== h.x || y !== h.y) don(d, dirVers(x, y)); return; }
     if (h.a) { but = [x, y]; chemin = chemin ? [] : null; return; }
+    if (x === h.x && y === h.y) { agit(); return; }
     if (Math.abs(x - h.x) + Math.abs(y - h.y) === 1 && !libre(x, y)) { h.d = dirVers(x, y); if (S.o[k(x, y)]) avance(h.d); else agit(); return; }
     let r = trouve(x, y); if (!r && E.terr(S, x, y) === '#') for (const [i, j] of [[0, 1], [0, 2], [0, -1]]) if (libre(x + i, y + j)) { r = trouve(x + i, y + j); break; }
     if (!r) { Son.joue('bute'); return; } chemin = r.L; chemin.cible = r.cible; repere = { x, y, t: temps };
@@ -143,8 +144,11 @@ var Exploration = (function () {
     requestAnimationFrame(tic); const dt = Math.min(60, ms - (dernier || ms)); dernier = ms; temps += dt * (window.VITESSE || 1); if (Bataille.enCours) { Bataille.dessine(cx, W, H, temps, dt); return; } if (!C || !S || !actif) return;
     G().temps += dt; if (h.a && temps - h.a.t >= DUREE) h.a = null;
     for (const p of pnj) { if (p.a && temps - p.a.t > 380) p.a = null; if (p.p.bouge && !p.a && !Jeu.occupe && temps > p.t) { p.t = temps + 1300 + Math.random() * 2200; const d = DIRS[Math.floor(Math.random() * 4)], X = p.x + E.DIR[d][0], Y = p.y + E.DIR[d][1]; p.d = d; if (Math.abs(X - p.p.x) < 3 && Math.abs(Y - p.p.y) < 3 && libre(X, Y) && !(X === h.x && Y === h.y) && E.terr(S, X, Y) === '.') { p.a = { x: p.x, y: p.y, t: temps }; p.x = X; p.y = Y; } } }
+    if (doigt) { if (Jeu.occupe) doigt = null; else if (!doigt.va && performance.now() - doigt.t > 280) doigt.va = true; }
+    if (vise && but && !h.a && temps >= gele && !Jeu.occupe) { const b = but; but = null; touche(b[0], b[1]); }
     if (!h.a && temps >= gele && !Jeu.occupe && !vise) {
-      if (tenu) { chemin = null; if (tenu !== h.d && !marcheur) { h.d = tenu; tenuT = temps; } if (marcheur || temps - tenuT > 85) { marcheur = true; avance(tenu); } }
+      if (doigt && doigt.va) { chemin = but = null; suit(); }
+      else if (tenu) { chemin = null; if (tenu !== h.d && !marcheur) { h.d = tenu; tenuT = temps; } if (marcheur || temps - tenuT > 85) { marcheur = true; avance(tenu); } }
       else { marcheur = false; if (but) { const b = but; but = null; touche(b[0], b[1]); } else if (chemin) { if (chemin.length) { const d = chemin.shift(), c = chemin; if (!libre(h.x + E.DIR[d][0], h.y + E.DIR[d][1])) chemin = null; else { avance(d); if (chemin) chemin.cible = c.cible; } } else { const c = chemin.cible; chemin = null; if (c) { h.d = dirVers(...c); if (!S.o[k(...c)]) agit(); } } } }
     }
     dessine();
@@ -202,27 +206,37 @@ var Exploration = (function () {
   function particules(c) { parts = parts.filter(p => temps - p.n < p.v); for (const p of parts) { const a = temps - p.n; if (a < 0) continue; c.globalAlpha = Math.min(1, 1.6 * (1 - a / p.v)); c.fillStyle = p.c; c.fillRect(Math.round(p.x + p.vx * a), Math.round(p.y + p.vy * a), p.l, p.l); } c.globalAlpha = 1; }
 
   /* ---- commandes ---- */
-  function tient(d) { if (d === tenu) return; tenu = d; tenuT = temps; $('croix').dataset.d = d || ''; if (!d) marcheur = false; }
-  function brancheCroix() {
-    const c = $('croix'); let id = null;
-    const lit = e => { const r = c.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2; if (Math.hypot(x, y) < 13) return; tient(Math.abs(x) > Math.abs(y) ? (x > 0 ? 'd' : 'g') : (y > 0 ? 'b' : 'h')); };
-    c.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; try { c.setPointerCapture(id); } catch (z) { /* rien */ } lit(e); }); c.addEventListener('pointermove', e => { if (e.pointerId === id) lit(e); });
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => c.addEventListener(t, e => { if (e.pointerId === id) { id = null; tient(null); } }));
-    $('bA').addEventListener('pointerdown', e => { e.preventDefault(); agit(); });
-    $('bB').addEventListener('pointerdown', e => { e.preventDefault(); if (vise) { vise = null; maj(); } else if (!Jeu.presse() && !Jeu.occupe && actif) Menus.ouvre(); });
-    cv.addEventListener('pointerdown', e => { if (Bataille.enCours) { Bataille.touche(e); return; } if (Jeu.presse() || Jeu.occupe || !actif) return; const r = cv.getBoundingClientRect(), z = r.width / W; touche(Math.floor(((e.clientX - r.left) / z + vue.x) / T), Math.floor(((e.clientY - r.top) / z + vue.y) / T)); });
+  function tient(d) { if (d === tenu) return; tenu = d; tenuT = temps; if (!d) marcheur = false; }
+  /* case (à virgule) sous un point de l'écran */
+  function sous(X, Y) { const r = cv.getBoundingClientRect(), z = r.width / W; return [((X - r.left) / z + vue.x) / T, ((Y - r.top) / z + vue.y) / T]; }
+  /* doigt gardé posé : on marche vers lui, sans jamais pousser un bloc ni agir */
+  let doigt = null; const lache = () => { doigt = null; };
+  function suit() {
+    const [fx, fy] = sous(doigt.x, doigt.y), dx = fx - h.x - .5, dy = fy - h.y - .5, A = Math.abs(dx), B = Math.abs(dy); if (Math.max(A, B) < .6) return;
+    const H = dx > 0 ? 'd' : 'g', V = dy > 0 ? 'b' : 'h', horiz = h.d === H ? A > B * .6 : h.d === V ? A * .6 > B : A > B, L = horiz ? [[H, A], [V, B]] : [[V, B], [H, A]];
+    for (const [d, n] of L) { if (n < .6) continue; const X = h.x + E.DIR[d][0], Y = h.y + E.DIR[d][1], z = E.terr(S, h.x, h.y); if (libre(X, Y) || z >= '1' && z <= '9' && (Y < 0 || Y >= C.h)) { avance(d); return; } }
+    h.d = L[0][0];
+  }
+  function branche() {
+    cv.addEventListener('pointerdown', e => {
+      if (Bataille.enCours) { Bataille.touche(e); return; } if (Jeu.presse() || Jeu.occupe || !actif || doigt) return; e.preventDefault(); const [a, b] = sous(e.clientX, e.clientY).map(Math.floor), visait = vise; touche(a, b);
+      if (!visait && (chemin || but)) { doigt = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), va: false }; try { cv.setPointerCapture(e.pointerId); } catch (z) { /* rien */ } }
+    });
+    cv.addEventListener('pointermove', e => { if (doigt && e.pointerId === doigt.id) { doigt.x = e.clientX; doigt.y = e.clientY; if (Math.hypot(doigt.x - doigt.x0, doigt.y - doigt.y0) > 16) doigt.va = true; } });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => cv.addEventListener(t, e => { if (doigt && e.pointerId === doigt.id) lache(); })); addEventListener('blur', lache); document.addEventListener('visibilitychange', lache);
     $('dial').addEventListener('pointerdown', e => { e.preventDefault(); Jeu.presse(); });
     const TO = { ArrowUp: 'h', ArrowDown: 'b', ArrowLeft: 'g', ArrowRight: 'd' };
-    addEventListener('keydown', e => { if (!$('plein').hidden || Bataille.enCours && !Jeu.presse()) return; if (TO[e.key]) { e.preventDefault(); tient(TO[e.key]); } else if (e.repeat) return; else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); agit(); } else if (e.key === 'Escape') { if (!Jeu.occupe && actif) Menus.ouvre(); } else if ('1234'.includes(e.key)) utilise(['argile', 'onde', 'souffle', 'braise'][+e.key - 1]); });
+    addEventListener('keydown', e => { if (!$('plein').hidden || Bataille.enCours && !Jeu.presse()) return; if (TO[e.key] && vise) { e.preventDefault(); const [u, w] = E.DIR[TO[e.key]]; touche(h.x + u, h.y + w); } else if (TO[e.key]) { e.preventDefault(); tient(TO[e.key]); } else if (e.repeat) return; else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); agit(); } else if (e.key === 'Escape') { if (!Jeu.occupe && actif) Menus.ouvre(); } else if ('1234'.includes(e.key)) utilise(['argile', 'onde', 'souffle', 'braise'][+e.key - 1]); });
     addEventListener('keyup', e => { if (TO[e.key] === tenu) tient(null); });
   }
-  function utilise(d) { if (!dispo(d) || Jeu.occupe) return; if (Jeu.R.cmd === 'toucher') { chemin = null; vise = vise === d ? null : d; maj(); } else don(d); }
+  function utilise(d) { if (!dispo(d) || Jeu.occupe) return; chemin = but = null; vise = vise === d ? null : d; if (vise) annonce('Touche une direction.'); maj(); }
   const NOMD = { argile: 'Argile', onde: 'Onde', souffle: 'Souffle', braise: 'Braise' };
   function maj() {
     const g = G(); if (!g) return; $('bourse').textContent = g.or + ' dr.'; const z = $('dons'); z.innerHTML = '';
     if (!S || !C) return; for (const d of ['argile', 'onde', 'souffle', 'braise']) { if (!dispo(d)) continue; const b = document.createElement('button'); b.type = 'button'; b.className = 'c-' + d + (vise === d ? ' arme' : ''); b.textContent = NOMD[d]; if (d === 'argile') { const s = document.createElement('small'); s.textContent = S.q; b.append(s); } b.addEventListener('pointerdown', e => { e.preventDefault(); utilise(d); }); z.append(b); }
+    $('commandes').hidden = !z.children.length;
   }
-  function mode() { document.body.classList.toggle('toucher', Jeu.R.cmd === 'toucher'); vise = null; setTimeout(taille, 0); }
+  function mode() { vise = null; setTimeout(taille, 0); }
 
   /* ---- vision de l'Oracle : le jeu rejoue lui-même les premiers gestes ---- */
   const repos = async () => { do await Jeu.attends(30); while (h.a || temps < gele); };
@@ -238,5 +252,5 @@ var Exploration = (function () {
   }
   function recommence(effet = true) { const [x, y, d] = face(C.id, '1'); const res = G().resolu[C.id]; S = E.charge(C); S.resolu = !!res; if (!C.enigme || res) G().salles[C.id] = S; if (C.enigme) { h.x = x; h.y = y; h.d = d; } else if (E.mur(S, h.x, h.y) || S.o[k(h.x, h.y)]) { h.x = x; h.y = y; } h.a = null; anims = []; barrieres(); note(); maj(); etatPortes = signature(); if (effet) Son.joue('argile'); }
   async function reprendPartie() { const p = G().pos; actif = false; await charge(p.c); h.x = p.x; h.y = p.y; h.d = p.d; $('lieu').textContent = C.nom; actif = true; }
-  return { taille, entre, charge, reprendPartie, agit, don, maj, mode, brancheCroix, tic, annonce, vision, recommence, image, versCss, face, trouve, avance, secoue(ms) { tremble = temps + ms; }, get carte() { return C; }, get etat() { return S; }, get heros() { return h; }, get actif() { return actif; }, set actif(v) { actif = v; if (v) dernier = 0; }, get ech() { return ech; }, COUL, get temps() { return temps; } };
+  return { taille, entre, charge, reprendPartie, agit, don, maj, mode, branche, tic, annonce, vision, recommence, image, versCss, face, trouve, avance, secoue(ms) { tremble = temps + ms; }, get carte() { return C; }, get etat() { return S; }, get heros() { return h; }, get actif() { return actif; }, set actif(v) { actif = v; if (v) dernier = 0; }, get ech() { return ech; }, COUL, get temps() { return temps; } };
 })();

@@ -50,3 +50,7 @@ tests/                node --test tests/*.test.js ; tests/e2e/*.py (Playwright)
 - Affinités : `el` des monstres (`js/donnees.js`), rendues par `Bataille.puces`.
 - `G.bestiaire` : identifiants des monstres affrontés. Les règles écrites dans l'onglet Aide (`js/menus.js`) sont à tenir à jour avec `js/combat.js`.
 - Affichage pendant un tour : chaque événement porte `vu` (état à cet instant, `Combat.photo`) ; `js/bataille.js` lit les unités à travers `v(u)`.
+
+## Commandes (version 6)
+
+Dans `js/exploration.js`, `branche()` : toucher bref = `touche` (aller, parler, pousser le bloc voisin, diriger un don armé `vise`) ; doigt posé plus de 280 ms ou glissé = `suit` (marche vers le doigt, aucune poussée). Le combat garde ses propres boutons (`js/bataille.js`).

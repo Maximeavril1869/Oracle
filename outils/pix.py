@@ -19,12 +19,13 @@ def rampe(base, ombre='#1b1436', lum='#fff3cf', n=6, k=.62, m=.5):
         out.append(mix(base, ombre, k * (1 - t / .55) ** 1.0) if t < .55 else mix(base, lum, m * (t - .55) / .45))
     return out
 
+def cle(r): return tuple(hx(c) if isinstance(c, str) else tuple(int(v) for v in c) for c in r)
 MARGE = [0, 0]      # marge ajoutée autour du dessin (x, y)
 class Img:
     def __init__(s, w, h):
         s.ox, s.oy = MARGE; w += 2 * s.ox; h += s.oy
         s.w, s.h = w, h
-        s.c = np.zeros((h, w, 3), np.uint8); s.a = np.zeros((h, w), bool); s.id = np.zeros((h, w), int); s.n = 0
+        s.c = np.zeros((h, w, 3), np.uint8); s.a = np.zeros((h, w), bool); s.id = np.zeros((h, w), int); s.n = 0; s.idx = np.zeros((h, w), int); s.rid = {}
         s.Y, s.X = np.mgrid[0:h, 0:w].astype(float); s.X += .5 - s.ox; s.Y += .5 - s.oy
     def _pose(s, m, lum, ramp, sep=True, amb=.0):
         if not m.any(): return
@@ -36,7 +37,7 @@ class Img:
             v[:-1] |= dehors[1:]; v[:, :-1] |= dehors[:, 1:]; v[:, 1:] |= dehors[:, :-1]; v[1:] |= dehors[:-1]
             bord = m & v & s.a
             i = np.where(bord, 0, i)
-        s.c[m] = R[i][m]; s.a |= m; s.id[m] = s.n
+        s.c[m] = R[i][m]; s.a |= m; s.id[m] = s.n; s.idx[m] = i[m]; s.rid[s.n] = (cle(ramp), R)
     def ell(s, cx, cy, rx, ry, ramp, rot=0, amb=0, sep=True, clip=None, bruit=0):
         a = np.deg2rad(rot); dx, dy = s.X - cx, s.Y - cy
         u = (dx * np.cos(a) + dy * np.sin(a)) / rx; v = (-dx * np.sin(a) + dy * np.cos(a)) / ry
@@ -81,28 +82,37 @@ class Img:
         s._pose(m, l, ramp, sep)
     def rect(s, x, y, w, h, c):
         x, y, w, h = map(int, (x + s.ox, y + s.oy, w, h)); x0, y0 = max(0, x), max(0, y)
-        s.c[y0:y + h, x0:x + w] = hx(c) if isinstance(c, str) else c; s.a[y0:y + h, x0:x + w] = True
+        s.c[y0:y + h, x0:x + w] = hx(c) if isinstance(c, str) else c; s.a[y0:y + h, x0:x + w] = True; s.id[y0:y + h, x0:x + w] = 0
     def px(s, pts, c):
         for x, y in pts:
             x += s.ox; y += s.oy
-            if 0 <= x < s.w and 0 <= y < s.h: s.c[int(y), int(x)] = hx(c) if isinstance(c, str) else c; s.a[int(y), int(x)] = True
+            if 0 <= x < s.w and 0 <= y < s.h: s.c[int(y), int(x)] = hx(c) if isinstance(c, str) else c; s.a[int(y), int(x)] = True; s.id[int(y), int(x)] = 0
     def trait(s, x1, y1, x2, y2, c, e=1):
         n = int(max(abs(x2 - x1), abs(y2 - y1)) * 2) + 1
         for i in range(n + 1):
             x, y = x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n
             s.rect(round(x), round(y), e, e, c) if e > 1 else s.px([(x, y)], c)
     def gomme(s, m): s.a &= ~m
-    def contour(s, k=.72, fonce='#120c22', bas=True):
-        a = s.a; v = np.zeros_like(a); acc = np.zeros((s.h, s.w, 3)); n = np.zeros((s.h, s.w))
+    def contour(s, k=.5, *_):
+        """contour teinté : la couleur voisine assombrie, jamais du noir"""
+        a = s.a; acc = np.zeros((s.h, s.w, 3)); n = np.zeros((s.h, s.w)); k = .5 if k >= .6 else k
         for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             b = np.roll(a, (dy, dx), (0, 1)); c = np.roll(s.c, (dy, dx), (0, 1))
             if dy == 1: b[0] = False
             if dy == -1: b[-1] = False
             if dx == 1: b[:, 0] = False
             if dx == -1: b[:, -1] = False
-            k2 = b & ~a; acc[k2] += c[k2]; n[k2] += 1; v |= k2
-        F = np.array(hx(fonce)); moy = acc / np.maximum(n, 1)[..., None]
-        s.c[v] = (moy * (1 - k) + F * k)[v].astype(np.uint8); s.a = a | v
+            q = b & ~a; acc[q] += c[q]; n[q] += 1
+        v = n > 0; s.c[v] = np.clip((acc / np.maximum(n, 1)[..., None]) * np.array([k * .92, k * .94, k * 1.16]), 0, 255).astype(np.uint8)[v]; s.a = a | v
+        return s
+    def remue(s, delta, rampes=None, m=None):
+        """décale les teintes déjà posées dans leur propre palette : mèches, poils, plis, grain"""
+        cles = None if rampes is None else [cle(r) for r in rampes]
+        for n, (k, R) in s.rid.items():
+            if cles is not None and k not in cles: continue
+            q = (s.id == n) & s.a
+            if m is not None: q &= m
+            if q.any(): s.idx[q] = np.clip(np.round(s.idx + delta).astype(int), 0, len(R) - 1)[q]; s.c[q] = R[s.idx[q]]
         return s
     def image(s):
         return Image.fromarray(np.dstack([s.c, s.a.astype(np.uint8) * 255]), 'RGBA')

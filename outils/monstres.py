@@ -1,6 +1,7 @@
 """Bestiaire du chapitre grec et héros vus de dos pendant les combats."""
 from pix import *
 from persos import FICHES, PEAU
+from matiere import *
 import pix
 R = lambda c, o='#1b1436', l='#fff3cf', k=.62, m=.5: rampe(c, o, l, 7, k, m)
 def oeil(I, x, y, c='#ffd23a', w=3, h=3, p='#1a0a1a'):
@@ -210,7 +211,7 @@ def echo():
 def dos(nom):
     """héros vu de trois quarts dos"""
     f = FICHES[nom]; I = Img(76, 84); q = lambda c: c
-    P = R({'hale': '#d99a6c', 'clair': '#eeb890', 'brun': '#a5663f'}[f['peau']]); c = {'nikias': ('#6b3b24', '#d9713c'), 'myrto': ('#2c2440', '#e9e6f2'), 'dorion': ('#8a4a22', '#4f9a54'), 'xanthe': ('#e0a23c', '#b8323f')}[nom]
+    P = R({'hale': '#d99a6c', 'clair': '#eeb890', 'brun': '#a5663f'}[f['peau']]); c = {'nikias': ('#6b3b24', '#c24a2a'), 'myrto': ('#2c2440', '#e9e6f2'), 'dorion': ('#8a4a22', '#4f9a54'), 'xanthe': ('#e0a23c', '#b8323f')}[nom]
     C, H = R(c[0], m=.35 if nom == 'myrto' else .5), R(c[1]); S = R('#7a4a2c'); lo = f.get('longue'); cx = 38
     J = R('#7a4c2a') if f.get('bouc') else P
     for s, y in ((1, 76), (-1, 79)):
@@ -241,10 +242,13 @@ def dos(nom):
     if f['coupe'] == 'court': [I.tube([(cx + k * 4, hy - 4, 4), (cx + k * 5, hy + 10, 1.8)], C, amb=-.05) for k in (-2, -1, 0, 1, 2)]
     if f.get('bande'):
         for x in range(int(cx - 12), int(cx + 13)): y = hy - 4 + int(3 * (1 - abs(x - cx) / 13)); I.rect(x, y, 1, 2, f['bande'])
-    return I.contour(.78)
+    q = grands(I, 30); I.remue(fibres(I, .85, 8, 1.4, len(nom)), None, q); return I.contour(.4)
 def monstre(n):
     pix.MARGE[:] = [6, 10]
-    try: im = M[n]().image()
+    try:
+        I = M[n]()
+        g = grands(I, 50); k = {'loup': (1.15, 5, 1.2, -.5), 'lion': (1.05, 5, 1.2, -.4), 'sanglier': (1.25, 5, 1.2, -.5), 'minotaure': (.9, 4, 1.2, .2), 'centaure': (.8, 5, 1.3, .3), 'harpie': (1, 7, 1.4, .3), 'stymphale': (.9, 6, 1.4, .2), 'ombre': (1.1, 16, 1.8, .1), 'echo': (.9, 14, 1.6, .1), 'automate': (.75, 2.5, 2.5, 0), 'carcinos': (.9, 2, 2.4, 0), 'sparte': (.6, 3, 2, 0), 'vipere': (.8, 2, 2, .6), 'python': (.8, 2, 2, .6), 'gorgone': (.8, 2.4, 1.8, .4)}[n]
+        q = nuage(I.h, I.w, 9, 9, 5) * 1.3; I.remue(fibres(I, k[0], k[1], k[2], len(n), k[3]) + q, None, g); im = I.image()
     finally: pix.MARGE[:] = [0, 0]
     return im.crop(im.getbbox())
 M = dict(vipere=vipere, sanglier=sanglier, harpie=harpie, carcinos=carcinos, ombre=ombre, sparte=sparte, python=python_, stymphale=stymphale, loup=loup, centaure=centaure, automate=automate, gorgone=gorgone, lion=lion, minotaure=minotaure, echo=echo)

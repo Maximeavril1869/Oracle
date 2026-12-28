@@ -1,62 +1,100 @@
 """Arbres, bâtiments, mobilier et éléments animés (24 pixels par case)."""
 from pix import *
+from matiere import *
 R = lambda c, o='#1b1436', l='#fff3cf', k=.62, m=.5, n=6: rampe(c, o, l, n, k, m)
 TUILE, MUR, BLEU, BOIS, PIERRE, MARBRE, BRONZE, TERRE = R('#cf6a45'), R('#efe6d4', '#5a4a72', m=.7), R('#3f74b8'), R('#8a5a36'), R('#a39c92', '#2a2440'), R('#ddd8d0', '#4a4470', '#ffffff', m=.7), R('#c08a3c', m=.7), R('#c4683c')
 rnd = np.random.RandomState(7)
 
 def olivier(v=0):
-    I = Img(46, 46); T = R('#7a6450'); F = R(['#8aa257', '#7f9a5e', '#97a852'][v % 3], '#23304a', '#f2f0b8')
-    I.tube([(20, 44, 5), (23, 36, 3.6), (18 + v, 28, 3), (13, 22, 2)], T); I.tube([(23, 36, 3), (28, 29, 2.6), (33, 22, 2)], T)
-    r = np.random.RandomState(v)
-    P = [(12, 22, 9), (33, 21, 10), (22, 26, 9), (17, 13, 10), (29, 12, 10), (23, 8, 8), (38, 26, 6), (8, 27, 6)]
-    for x, y, q in P: I.ell(x, y, q, q * .78, F, bruit=.22, amb=(20 - y) * .012)
-    for _ in range(46):
-        x, y = r.randint(4, 42), r.randint(3, 30)
-        if I.a[y, x] and I.a[min(45, y + 2), x]: I.px([(x, y), (x + 1, y)], F[4 if r.rand() < .6 else 1])
-    return I.contour(.7)
+    I = Img(46, 48); T = R('#7d6650', '#2a1c34'); F = [['#22382e', '#36553a', '#4f7244', '#6e8f4e', '#93ad60', '#bccb80'], ['#1f3a34', '#315842', '#48764e', '#648f5a', '#88ab6a', '#b2ca88'], ['#33381f', '#525a2c', '#727a38', '#949a48', '#b5b65e', '#d6d284']][v % 3]
+    I.tube([(19, 46, 5.4), (22, 38, 3.8), (17 + v, 29, 3), (12, 22, 2)], T, motif=lambda a, b: .5 * np.sin(b * 5 + a * .5)); I.tube([(23, 38, 3), (28, 30, 2.6), (33, 22, 2)], T, motif=lambda a, b: .5 * np.sin(b * 5)); I.tube([(17, 45, 2), (12, 47, 1)], T); I.tube([(22, 45, 2), (28, 47, 1)], T)
+    feuillage(I, [(9, 26, 7, 5.4), (37, 25, 7, 5.4), (12, 18, 9, 7), (33, 17, 10, 7.4), (22, 24, 9, 6), (22, 10, 12, 7.6)], F, v + 3); return ourlet(I, .5)
 def cypres(v=0):
-    I = Img(24, 60); F = R(['#3f7a4e', '#478052'][v % 2], '#142040', '#d8f0a0', m=.4)
-    I.cap(12, 50, 12, 57, 2.6, 2.6, R('#6a4a34')); I.tube([(12, 5, 1.5), (12, 16, 5), (12, 34, 8.6), (12, 48, 7.6)], F, motif=lambda T, Q: .4 * np.sin(T * 1.25 + np.abs(Q) * 5) * .7)
-    return I.contour(.72)
+    I = Img(24, 60); F = [['#14302e', '#204a3a', '#2f6444', '#46804e', '#66995a', '#94b86e'], ['#18332a', '#275036', '#386a40', '#50864a', '#72a058', '#a2bf70']][v % 2]
+    I.cap(12, 50, 12, 58, 2.6, 3, R('#6a4a34')); r = np.random.RandomState(v); L = []; P = pal(F); I.tube([(12, 7, 1), (12, 16, 4), (12, 34, 7.4), (12, 48, 6.4)], [F[0], F[0], F[1]])
+    for _ in range(520):
+        y = r.uniform(3, 53); W = np.interp(y, [2, 12, 32, 44, 54], [.8, 4.2, 8.6, 9, 5]); u = r.uniform(-1, 1); l = .5 - .34 * u - .12 * (y / 27 - 1) + r.normal() * .15 - .2 * u * u; L.append((l + r.normal() * .12, l, 12 + u * W, y, u))
+    for _, l, x, y, u in sorted(L):
+        i = int(np.clip(l * 6, 0, 5)); n = r.randint(2, 5)
+        for j in range(n): a, b = int(x - u * j * .5), int(y - j); (0 <= b < 60 and 0 <= a < 24) and I.px([(a, b)], tuple(P[min(5, i + (j == n - 1))]))
+    return ourlet(I, .5)
 def pin(v=0):
-    I = Img(40, 58); F = R(['#4f8a5c', '#5a9458'][v % 2], '#16204a', '#e8f5b0', m=.4); I.tube([(20, 56, 3.6), (20, 40, 3)], R('#7a4f38'))
-    for k, (y, w) in enumerate(((44, 18), (33, 15), (22, 11.5), (12, 7.5))): I.poly([(20 - w, y), (20 - w * .5, y - 3), (20, y - 17), (20 + w * .5, y - 3), (20 + w, y), (20 + w * .4, y + 3), (20 - w * .3, y + 3)], F, .1, (-.5, .05), motif=lambda X, Y: .22 * np.sin(X * 1.3 + Y * .9))
-    return I.contour(.72)
+    I = Img(42, 60); F = [['#142c34', '#1f463e', '#2f6148', '#457c4e', '#659657', '#96b76a'], ['#1c3028', '#2c4c32', '#40683a', '#5a8444', '#7c9e52', '#abbd6c']][v % 2]; P = pal(F); r = np.random.RandomState(v + 5); I.tube([(21, 59, 3.8), (21, 40, 2.6)], R('#75503a'), motif=lambda a, b: .5 * np.sin(b * 6))
+    for k, (y, w) in enumerate(((48, 18), (39, 16), (30, 13), (21, 9.6), (13, 6))):
+        I.poly([(21 - w * .8, y - 1), (21, y - 15), (21 + w * .8, y - 1), (21, y + 2)], [F[0], F[0], F[1]], 0, biseau=0, sep=False); L = []
+        for _ in range(int(w * 9)):
+            u = r.uniform(-1, 1); q = r.rand(); l = .44 - .3 * u + (.5 - q) * .5 + r.normal() * .13; L.append((q * .6 + l * .5, l, u, q))
+        for _, l, u, q in sorted(L, key=lambda z: -z[3] + z[1] * .4):
+            x0, y0 = 21 + u * w * (.18 + .72 * q), y - 14 + q * 13 + abs(u) * q * 2; i = int(np.clip(l * 6, 0, 5))
+            for j in range(r.randint(3, 6)): a, b = int(x0 + u * j * 1.1), int(y0 + j * (.9 - .35 * abs(u))); (0 <= a < 42 and 0 <= b < 60) and I.px([(a, b)], tuple(P[max(0, i - (j > 2))]))
+    return ourlet(I, .5)
 def buisson(v=0):
-    I = Img(26, 24); F = R(['#6a9a4a', '#7a9a44'][v % 2], '#1c2c48', '#f0f0b0')
-    for x, y, q in ((8, 15, 7), (18, 15, 7), (13, 10, 8), (13, 17, 7)): I.ell(x, y, q, q * .85, F, bruit=.2)
-    if v == 1: I.px([(8, 12), (15, 8), (19, 14), (12, 16)], '#f06a7a')
-    return I.contour(.7)
+    I = Img(28, 24); F = [['#20382c', '#335638', '#4b7440', '#699248', '#8fb05a', '#bccd7c'], ['#2c3a22', '#465a2c', '#647a38', '#869a46', '#aab45c', '#d0d080']][v % 2]
+    feuillage(I, [(8, 16, 7, 5.6), (20, 16, 7, 5.6), (14, 11, 9, 7), (14, 18, 8, 4.4)], F, v + 9, .7)
+    if v == 1:
+        for x, y in ((8, 12), (16, 7), (21, 14), (12, 17), (17, 13)): I.px([(x, y), (x + 1, y)], '#e0566a'); I.px([(x, y + 1)], '#a03050'); I.px([(x, y)], '#ffb0b0')
+    return ourlet(I, .5)
 def rocher(v=0):
-    I = Img(28, 26); C = R(['#a89c8c', '#9a94a0', '#b09a80'][v % 3], '#2a2440')
-    I.ell(14, 15, 12, 9.6, C); I.poly([(5, 14), (11, 5), (18, 4), (23, 12), (17, 18), (9, 18)], C, .25, (-.5, -.2)); I.trait(17, 5, 15, 12, C[1]); I.trait(15, 12, 18, 17, C[1])
-    if v == 0: [I.px([(x, 22 - (x % 3))], '#6f9a45') for x in range(5, 23, 2)]
-    return I.contour(.7)
+    I = Img(28, 26); C = R(['#9c8c78', '#8f8896', '#a68e72'][v % 3], '#2a2440', n=8)
+    n = nuage(I.h, I.w, 4, 3, v + 2); I.ell(14, 15, 12.4, 9.6, C, amb=-.12); I.poly([(4, 15), (7, 8), (12, 4), (19, 4), (24, 11), (19, 17), (13, 15), (9, 19)], C, .28, (-.5, -.3), motif=lambda X, Y: n * 1.1); I.poly([(13, 15), (19, 17), (24, 11), (25, 18), (17, 23), (9, 19)], C, -.4, (-.3, .3), motif=lambda X, Y: n * 1.1); [I.px([(x, y)], C[1]) for x, y in ((12, 6), (13, 7), (13, 8), (14, 9), (13, 10), (20, 7), (19, 8), (19, 9))]; grain(I, 8, v)
+    r = np.random.RandomState(v); [I.px([(x, y), (x + 1, y)], ['#5f8a45', '#7fa552', '#486f3c'][r.randint(3)]) for x, y in ((5, 13), (6, 12), (8, 10), (7, 13), (9, 12), (17, 4), (18, 5), (15, 5)) if v != 1]; return ourlet(I, .5)
 def touffe(v=0):
     I = Img(22, 14)
     for k in range(7): x = 3 + k * 2.6; I.trait(x, 13, x + (k - 3) * .8, 4 + abs(k - 3) * 1.2, ['#5a8a3c', '#86b04c', '#6f9a45'][(k + v) % 3])
     return I
 
 def toit(I, x, y, w, h, deb, C=TUILE):
-    I.poly([(x + deb, y), (x + w - deb, y), (x + w, y + h), (x, y + h)], C, .1, (-.1, -.25), motif=lambda X, Y: np.where((Y - y) % 6 < 1.2, -.55, 0) + np.where((X + ((Y - y) // 6 % 2) * 3) % 6 < 1, -.3, .05))
-    I.rect(x + deb, y - 1, w - 2 * deb, 3, C[4]); I.rect(x + deb, y + 1, w - 2 * deb, 1, C[1])
+    """tuiles canal : une à une, chacune sa teinte ; bord du bas festonné"""
+    r = np.random.RandomState(int(w * 7 + h)); C8 = rampe(C[3], '#1b1436', '#fff3cf', 9, .66, .42); m = I.masque([(x + deb, y), (x + w - deb, y), (x + w, y + h), (x, y + h)]); Y, X = I.Y - y, I.X - x; nl = max(1, round(h / 5)); pas = h / nl
+    lig = np.clip((Y / pas).astype(int), 0, nl - 1); fy = Y / pas - lig; k = Y / h; cen = w / 2; ech = (w / 2 - deb * (1 - k)) / (w / 2); u = (X - cen) / np.maximum(ech, .2) + cen; nc = max(2, round(w / 5)); cp = w / nc; uc = u / cp + (lig % 2) * .5; col = np.floor(uc).astype(int); fx = uc - col
+    T = r.normal(0, 1, (nl + 1, nc + 3)); tt = T[np.clip(lig, 0, nl), np.clip(col + 1, 0, nc + 2)]; l = .6 - .5 * np.abs(fx - .34) ** 1.3 * 1.5 - (fy < .28) * .2 + (fy > .68) * .12 + tt * .055 - .2 * (X / w - .42) - .13 * (1 - k) + (r.rand(I.h, I.w) - .5) * .06
+    cr = (fx < .15) | (fx > .93); l = np.where(cr, l - .22, l); m &= ~((lig == nl - 1) & (fy > .62) & (np.abs(fx - .5) > .3)); P = pal(C8); I.n += 1; I.c[m] = P[np.clip((l * 9).astype(int), 0, 8)][m]; I.a |= m; I.id[m] = I.n
+    mo = VERT[0] & m & (nuage(I.h, I.w, 7, 9, int(w)) + (r.rand(I.h, I.w) - .5) * .3 > .36) & (fy > .4); I.c[mo] = pal(['#6f8a48', '#8ba055', '#55713c'])[r.randint(0, 3, (I.h, I.w))][mo]
+    a, b = int(x + deb) - 1, int(x + w - deb) + 1        # faîtage
+    for i, q in enumerate(range(a, b, 6)): e = min(6, b - q); I.rect(q, y - 2, e, 4, tuple(P[6 - i % 2])); I.rect(q, y - 2, e, 1, tuple(P[8])); I.rect(q, y + 1, e, 1, tuple(P[2])); I.rect(q, y - 2, 1, 4, tuple(P[3]))
 def fenetre(I, x, y, B=BLEU):
-    I.rect(x - 1, y - 1, 12, 14, MUR[1]); I.rect(x, y, 10, 12, '#2a2348'); I.rect(x, y, 4, 12, B[3]); I.rect(x + 6, y, 4, 12, B[3]); I.rect(x, y, 1, 12, B[4]); I.rect(x + 6, y, 1, 12, B[4]); [I.rect(x, y + k, 4, 1, B[1]) or I.rect(x + 6, y + k, 4, 1, B[1]) for k in (3, 6, 9)]; I.rect(x + 4, y + 1, 2, 10, '#ffd98a')
-def porte(I, x, y, B=BLEU):      # 24 x 30, posée sur la case d'entrée
-    I.rect(x + 2, y, 20, 30, MUR[1]); I.rect(x + 4, y + 2, 16, 28, '#2a1a34'); I.rect(x + 5, y + 3, 14, 27, B[2]); I.rect(x + 5, y + 3, 1, 27, B[4]); I.rect(x + 12, y + 3, 1, 27, B[0]); [I.rect(x + 5, y + k, 14, 1, B[1]) for k in (9, 17, 24)]; I.rect(x + 14, y + 17, 2, 2, '#ffd36a')
+    S = PIERRE; I.rect(x - 2, y - 2, 14, 3, S[4]); I.rect(x - 2, y - 2, 14, 1, S[5]); I.rect(x - 2, y, 14, 1, S[1]); I.rect(x, y + 1, 10, 11, '#241c38'); I.rect(x + 3, y + 2, 4, 9, '#5a4a4a'); I.rect(x + 3, y + 6, 4, 5, '#e8b45c'); I.rect(x + 4, y + 7, 2, 4, '#ffe09a'); I.rect(x + 5, y + 1, 1, 10, BOIS[1]); I.rect(x + 3, y + 5, 4, 1, BOIS[1])
+    for a in (x - 2, x + 8):
+        I.rect(a, y + 1, 4, 11, B[2]); I.rect(a, y + 1, 1, 11, B[4]); I.rect(a + 3, y + 1, 1, 11, B[0])
+        for k in range(2, 11, 2): I.rect(a + 1, y + k, 2, 1, B[4]); I.rect(a + 1, y + k + 1, 2, 1, B[1])
+    I.rect(x - 1, y + 12, 12, 2, S[3]); I.rect(x - 1, y + 12, 12, 1, S[5]); I.rect(x - 1, y + 14, 12, 1, S[0])
+def jardiniere(I, x, y, s=0):
+    r = np.random.RandomState(s); I.rect(x - 1, y + 13, 12, 3, BOIS[2]); I.rect(x - 1, y + 13, 12, 1, BOIS[4])
+    for k in range(-1, 11): h = r.randint(1, 4); I.rect(x + k, y + 13 - h, 1, h + (r.rand() < .4) * 3, ['#3f6a3a', '#5f8a45', '#86a855'][r.randint(3)]); r.rand() < .5 and I.px([(x + k, y + 12 - h)], ['#e0566a', '#ffb050', '#f4e0f0'][(s + k) % 3])
+def porte(I, x, y, B=BLEU):
+    S = PIERRE; r = np.random.RandomState(int(x)); 
+    for k in range(6): I.rect(x + 1 + k % 2, y + k * 5, 4 - k % 2, 5, S[3 + k % 2]); I.rect(x + 1 + k % 2, y + k * 5 + 4, 4 - k % 2, 1, S[1]); I.rect(x + 19, y + k * 5, 4 - k % 2, 5, S[2 + k % 2]); I.rect(x + 19, y + k * 5 + 4, 4 - k % 2, 1, S[1])
+    I.rect(x, y - 3, 24, 4, S[4]); I.rect(x, y - 3, 24, 1, S[5]); I.rect(x, y, 24, 1, S[0]); I.rect(x + 11, y - 3, 3, 4, S[3]); I.rect(x + 5, y + 1, 14, 29, '#1c1428')
+    for k in range(4):
+        a = x + 6 + k * 3; I.rect(a, y + 3, 3, 27, B[2 + (k + 1) % 2]); I.rect(a, y + 3, 1, 27, B[4 - (k > 1)]); I.rect(a + 2, y + 3, 1, 27, B[0])
+        for _ in range(4): I.rect(a + 1, y + r.randint(4, 27), 1, 3, B[1])
+    for k in (7, 23): I.rect(x + 6, y + k, 12, 2, '#4a4450'); I.rect(x + 6, y + k, 12, 1, '#8a8490'); I.px([(x + 8, y + k), (x + 15, y + k)], '#c8c0c0')
+    I.rect(x + 15, y + 15, 2, 3, '#ffd36a'); I.px([(x + 16, y + 17)], '#a86a2a')
+def enduit(I, x0, y0, x1, y1, s, M=None):
+    """mur chaulé : taches, coulures, pierres mises à nu"""
+    M = M or ['#8a7a86', '#b3a295', '#d0c0a8', '#e2d4ba', '#eee3cc', '#f8f1df']; h, w = y1 - y0, x1 - x0; r = np.random.RandomState(s); Y, X = np.mgrid[0:h, 0:w]; v = .74 - .16 * X / w - .14 * (Y / h) ** 2 + nuage(h, w, 8, 14, s) * .3 + nuage(h, w, 3, 4, s + 1) * .16 - np.clip(1 - (Y - 6) / 7., 0, 1) * .42
+    c = pal(M)[trame(np.clip(v, .02, .99), 6)]; nu = nuage(h, w, 9, 12, s + 3) + (Y / h - .5) * .34 + (r.rand(h, w) - .5) * .06 > .4; L = Y // 5; o = (L % 2) * 4; jt = (Y % 5 == 4) | ((X + o) % 9 == 8); S = pal(['#7d6f74', '#a5978c', '#b8aa98', '#cabca6']); t = r.randint(1, 4, (h // 5 + 1, w // 9 + 2))[L, (X + o) // 9]; p = np.where(jt[..., None], S[0], S[t]); c = np.where(nu[..., None], p, c); bd = nu & ~np.roll(nu, 1, 0); c[bd] = S[0]
+    I.c[y0 + I.oy:y1 + I.oy, x0 + I.ox:x1 + I.ox] = c; I.a[y0 + I.oy:y1 + I.oy, x0 + I.ox:x1 + I.ox] = True
+def lierre(I, x, y0, y1, l, s):
+    r = np.random.RandomState(s); F = pal(['#1f3a2c', '#32583a', '#4a7642', '#6a934c', '#94b260']); L = []
+    for _ in range((y1 - y0) * l // 2): q = r.rand(); L.append((x + r.normal() * l * .3 * (.45 + q), y1 - q * (y1 - y0), r.rand()))
+    for a, b, t in sorted(L, key=lambda z: z[2]): i = int(t * 4.99); [I.px([(int(a) + d, int(b) + e)], tuple(F[max(0, i - (d + e > 1))])) for d, e in ((0, 0), (1, 0), (0, 1), (1, 1))]
+VERT, VAR = [True], [0]      # lierre et mousse, variante : réglés maison par maison par decor.py
 def maison(w, d, C=TUILE, B=BLEU, ens=None, extra=None):
-    W, H = w * 24, 3 * 24 + 26; I = Img(W, H)
-    I.poly([(4, 40), (W - 4, 40), (W - 4, H - 1), (4, H - 1)], MUR, .55, (-.25, .1), biseau=.3)
-    r = np.random.RandomState(w * d); [I.rect(r.randint(8, W - 14), r.randint(48, H - 8), r.randint(3, 7), 1, MUR[3]) for _ in range(16)]
-    I.rect(4, H - 7, W - 8, 6, PIERRE[3]); [I.rect(4 + k * 9 + (k % 2), H - 7, 1, 6, PIERRE[1]) for k in range(w * 3)]; I.rect(4, H - 7, W - 8, 1, PIERRE[4])
-    I.rect(4, 48, W - 8, 4, MUR[2]); toit(I, 0, 6, W, 43, 13, C)
+    W, H = w * 24, 3 * 24 + 26; I = Img(W, H); r = np.random.RandomState(w * d + 1 + VAR[0]); enduit(I, 4, 44, W - 4, H - 1, w * 13 + d + VAR[0] * 31); S = PIERRE
+    q = 4
+    while q < W - 4: e = min(r.randint(6, 12), W - 4 - q); t = r.randint(2, 4); I.rect(q, H - 9, e, 8, S[t]); I.rect(q, H - 9, e, 1, S[5]); I.rect(q, H - 2, e, 1, S[1]); I.rect(q + e - 1, H - 9, 1, 8, S[0]); I.rect(q + 2, H - 6, 2, 1, S[t - 1]); q += e       # soubassement
+    for k in range(5):          # chaînes d'angle
+        for a, z in ((4, 0), (W - 9, 1)): e = 5 - (k % 2) * 2; I.rect(a + (z * (5 - e)), 50 + k * 8, e, 7, S[4 - z]); I.rect(a + (z * (5 - e)), 50 + k * 8, e, 1, S[5]); I.rect(a + (z * (5 - e)), 56 + k * 8, e, 1, S[1])
+    for k in range(6, W - 8, 8): I.rect(k, 47, 3, 4, BOIS[2]); I.rect(k, 47, 1, 4, BOIS[4]); I.rect(k, 51, 3, 1, '#6a5a6a')      # bouts de poutres
+    a = W - 34; enduit(I, a, 0, a + 12, 15, 5); [I.rect(a + (k * 5) % 8, 2 + k * 4, 4, 2, S[2]) for k in range(3)]; I.rect(a + 9, 0, 3, 14, S[2]); I.rect(a - 1, 0, 14, 3, C[3]); I.rect(a - 1, 0, 14, 1, C[5]); I.rect(a - 1, 2, 14, 1, C[1]); toit(I, 0, 6, W, 43, 13, C)
+    b = I.c[I.oy:14 + I.oy, a + I.ox:a + 12 + I.ox].copy(); enduit(I, a, 3, a + 12, 14, 5); I.rect(a + 9, 3, 3, 11, S[2]); I.rect(a, 14, 12, 1, C[0]); I.rect(a, 3, 12, 1, S[1])
     for k in range(w):
-        if k != d and (k != d - 1 or w < 6) and abs(k - d) >= 1: fenetre(I, k * 24 + 7, H - 38, B)
-    porte(I, d * 24, H - 30, B)
-    I.poly([(W - 34, 14), (W - 22, 14), (W - 22, -1), (W - 34, -1)], MUR, .3, (-.4, 0)); I.rect(W - 35, 0, 14, 3, TUILE[3])
-    if ens: I.rect(d * 24 + 25, H - 36, 18, 14, BOIS[1]); I.rect(d * 24 + 26, H - 35, 16, 12, BOIS[4]); ens(I, d * 24 + 34, H - 29)
+        if k != d and (k != d - 1 or w < 6) and abs(k - d) >= 1: fenetre(I, k * 24 + 7, H - 38, B); (not ens or k != d + 1) and jardiniere(I, k * 24 + 7, H - 38, k + w)
+    porte(I, d * 24, H - 30, B); VERT[0] and (lierre(I, W - 7, 38, H - 2, 13, w), lierre(I, 6, 72, H - 2, 9, w + 1))
+    if ens: I.rect(d * 24 + 25, H - 36, 18, 14, BOIS[0]); I.rect(d * 24 + 26, H - 35, 16, 12, BOIS[4]); [I.rect(d * 24 + 26, H - 32 + k * 4, 16, 1, BOIS[3]) for k in range(3)]; I.rect(d * 24 + 28, H - 39, 1, 3, '#4a4450'); I.rect(d * 24 + 39, H - 39, 1, 3, '#4a4450'); ens(I, d * 24 + 34, H - 29)
     if extra: extra(I, W, H)
-    return I.contour(.7)
+    return ourlet(I, .5)
 def temple():
     W, H = 216, 158; I = Img(W, H); M = MARBRE
     I.rect(10, 60, W - 20, 78, '#3a335a'); I.rect(10, 60, W - 20, 10, '#2a2446')
@@ -116,12 +154,16 @@ def colonne(cassee=False, C=MARBRE):
     I = Img(26, 60); h = 26 if cassee else 6
     I.poly([(6, h), (20, h - (3 if cassee else 0)), (21, 52), (5, 52)], C, .15, (-.6, 0), motif=lambda X, Y: np.where((X - 6) % 4 < 1.2, -.35, .05)); I.rect(2, 52, 22, 6, C[4]); I.rect(2, 57, 22, 1, C[1])
     if not cassee: I.rect(3, 2, 20, 5, C[4]); I.rect(1, 0, 24, 3, C[5]); I.rect(3, 6, 20, 1, C[0])
-    return I.contour(.7)
+    grain(I, 9, 3); return I.contour(.7)
 BATIS = {
  'maison': lambda: maison(5, 2), 'atelier': lambda: maison(6, 3, ens=lambda I, x, y: amphore(I, x, y + 5, .6)), 'auberge': lambda: maison(6, 2, R('#4f7fae'), R('#a84a3a'), ens=lambda I, x, y: (I.ell(x, y, 4, 3, R('#b05a8a')), [I.trait(x + k, y + 2, x + k * 1.6, y + 5, '#b05a8a') for k in (-3, -1, 1, 3)])),
  'boutique': lambda: maison(5, 2, R('#b58a3c'), R('#5a8a4a'), ens=lambda I, x, y: I.ell(x, y, 3.6, 3.6, BRONZE)), 'hospice': lambda: maison(6, 2, R('#8a6ab0'), R('#7a5a9a')), 'halte': lambda: maison(6, 2, R('#8a6a4a'), R('#7a4a34')),
  'temple': temple, 'porche': porche, 'puits': puits, 'fontaine': fontaine, 'etal': etal, 'autel': autel, 'statue': statue, 'grande_statue': lambda: statue(48, True), 'four': four, 'bateau': bateau, 'tente': tente, 'amphores': amphores, 'lit': lit, 'table': table, 'tour': tour, 'etagere': etagere, 'comptoir': comptoir, 'foyer': foyer, 'tapis': tapis, 'trepied': trepied, 'panneau': panneau, 'tonneau': tonneau, 'bassin': bassin,
 }
+def use(f, k, s):       # grain de la pierre, du bois, de la terre cuite
+    def g(): I = f(); grain(I, k, s); return I
+    return g
+BATIS = {n: f if n in ('maison', 'atelier', 'auberge', 'boutique', 'hospice', 'halte') else use(f, 9 if n in ('four', 'porche', 'puits', 'tente', 'temple', 'fontaine') else 6, i + 20) for i, (n, f) in enumerate(BATIS.items())}
 # ------------------------------------------------------------- éléments animés
 def flamme(I, x, y, k, p, C=('#c0281a', '#ff7a2a', '#ffc04a', '#fff6c0')):
     d = (0, 1.4, -1.2)[p]; I.tube([(x, y, 6 * k), (x + d, y - 8 * k, 4.4 * k), (x - d * .8, y - 16 * k, 1.2)], C); I.tube([(x, y + 1, 3 * k), (x + d * .6, y - 6 * k, 1.4 * k)], [C[2], C[3]], sep=False)

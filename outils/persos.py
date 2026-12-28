@@ -1,9 +1,10 @@
 """Personnages du monde : 24 x 36, trois directions (bas, haut, profil), trois poses."""
 from pix import *
-PEAU = {'hale': rampe('#d99a6c', '#5b2438', '#ffe9c4', 5, .5, .55), 'clair': rampe('#eeb890', '#7a3448', '#fff0d8', 5, .45, .5), 'brun': rampe('#a5663f', '#3a1730', '#ffd9a0', 5, .5, .45), 'pale': rampe('#cfd6e6', '#4a4a80', '#ffffff', 5, .5, .6)}
-def r(c, **k): return rampe(c, n=5, k=k.get('k', .55), m=k.get('m', .45))
+from matiere import fibres
+PEAU = {'hale': rampe('#d99a6c', '#5b2438', '#ffe9c4', 7, .5, .55), 'clair': rampe('#eeb890', '#7a3448', '#fff0d8', 7, .45, .5), 'brun': rampe('#a5663f', '#3a1730', '#ffd9a0', 7, .5, .45), 'pale': rampe('#cfd6e6', '#4a4a80', '#ffffff', 7, .5, .6)}
+def r(c, **k): return rampe(c, n=7, k=k.get('k', .55), m=k.get('m', .45))
 FICHES = {
- 'nikias': dict(peau='hale', chev=r('#6b3b24'), coupe='boucle', habit=r('#d9713c'), bande='#f3e2bd', ceint='#5c3a2a', sand=r('#7a4a2c')),
+ 'nikias': dict(peau='hale', chev=r('#6b3b24'), coupe='boucle', habit=r('#c24a2a', m=.3), bande='#f3e2bd', ceint='#5c3a2a', sand=r('#7a4a2c')),
  'myrto': dict(peau='clair', chev=r('#2c2440', m=.3), coupe='long', habit=r('#e9e6f2', k=.45), longue=True, ceint='#3f7fd0', bande='#3f7fd0', sand=r('#8a6a4a')),
  'dorion': dict(peau='brun', chev=r('#8a4a22'), coupe='court', habit=r('#4f9a54'), cornes=True, bouc=True, barbe=True, ceint='#c9a24a', sand=r('#5a3820')),
  'xanthe': dict(peau='hale', chev=r('#e0a23c'), coupe='tresse', habit=r('#b8323f'), plastron=r('#d9a94e', m=.6), ceint='#5a2430', sand=r('#8a5a2c'), bande='#d9a94e'),
@@ -130,7 +131,17 @@ def perso(f, d, p):
         else: I.ell(hx_ - (.8 if d == 'd' else 0), hy - 1, 7.6, 7.4, K, clip=lambda X, Y: (Y < hy - 1) | (X < hx_ + 2) if d == 'd' else Y > -9)
         I.tube([(hx_ - (4 if d == 'd' else 0), hy - 6, 1.8), (hx_ + (2 if d == 'd' else 0), hy - 8.4, 1.8)], r('#c03a3a'))
     if f.get('canne') and d != 'h': I.trait(21, 16, 21, 34, '#7a5230'); I.px([(20, 16), (19, 17)], '#7a5230')
-    return I.contour(.75)
+    s = d == 'h'
+    if co != 'boucle': I.remue(fibres(I, .8, 7, 1.1, 3 + s), [C])          # mèches
+    else: I.remue(fibres(I, .55, 2, 1.6, 5), [C])
+    I.remue(fibres(I, .75, 9, 1.5, 8) * np.clip((I.Y - ty) / 5, 0, 1), [H] + [f[k] for k in ('cape',) if f.get(k)])      # plis
+    if f.get('voile'): I.remue(fibres(I, .9, 12, 1.7, 4), [f['voile']])
+    b = (I.id > 0) & (I.Y > bas - 2) & (I.Y < bas) & (np.abs(I.X - cx) < 9)      # liseré du vêtement
+    for n, (k_, R) in I.rid.items():
+        if k_ == cle(H): I.c[b & (I.id == n)] = mix(f['ceint'], '#ffffff', .12)
+    if d == 'b' and not f.get('barbe'): I.px([(cx - 1, hy + 2.8)], P[1])
+    if d == 'b': I.px([(cx - 4, hy - .6), (cx - 3, hy - .6), (cx + 2, hy - .6), (cx + 3, hy - .6)], mix(C[0], P[1], .35)) if co != 'boucle' and not f.get('casque') else None
+    return I.contour(.4)
 def feuille(f):
     P = Image.new('RGBA', (24 * 9, 36))
     for i, d in enumerate('bhd'):

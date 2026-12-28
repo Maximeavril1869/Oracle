@@ -2,6 +2,7 @@
 import json, subprocess, sys, os, zlib
 import cv2
 from pix import *
+from matiere import *
 import objets as O
 T = 24
 ICI = os.path.dirname(os.path.abspath(__file__)); IMG = os.path.join(ICI, '../img')
@@ -38,47 +39,46 @@ class Calques:
     def ombre(s, cx, cy, rx, ry, k=.66):
         H, W = s.F.shape[:2]; y0, y1, x0, x1 = max(0, int(cy - ry)), min(H, int(cy + ry) + 1), max(0, int(cx - rx)), min(W, int(cx + rx) + 1)
         if y0 >= y1 or x0 >= x1: return
-        Y, X = np.mgrid[y0:y1, x0:x1]; m = ((X + .5 - cx) / rx) ** 2 + ((Y + .5 - cy) / ry) ** 2 <= 1; q = s.F[y0:y1, x0:x1]; q[m] = (q[m] * np.array([k, k * 1.02, min(1, k * 1.2)])).astype(np.uint8)
+        Y, X = np.mgrid[y0:y1, x0:x1]; m = ((X + .5 - cx) / rx) ** 2 + ((Y + .5 - cy) / ry) ** 2 <= .62 + .6 * BAYER[Y % 4, X % 4]; q = s.F[y0:y1, x0:x1]; q[m] = (q[m] * np.array([k, k * 1.02, min(1, k * 1.2)])).astype(np.uint8)
 def eau(F, M, s, prof=None):
     h, w = M.shape; d = dist(M); n = bruit(h, w, 14, s); n2 = bruit(h, w, 5, s + 1)
-    v = np.clip(1 - d / 46, .02, .99) * .75 + n * .3; peint(F, M, prof or ['#2a5a9a', '#3468a8', '#3f7ab8', '#4c8ec6', '#62a4d2', '#86c0de'], v)
+    v = np.clip(1 - d / 52, .05, .99) * .74 + n * .22 + nuage(h, w, 3, 15, s + 9) * .3; pose(F, M, prof or ['#24508c', '#2c5f9c', '#366fac', '#4283bc', '#549aca', '#74b4d8', '#9accdf'], np.clip(v, .01, .99))
     F[M & (d < 2.6)] = hx('#e8f8f4' if not prof else '#7fb0b8'); F[M & (d >= 4.4 + 1.6 * n2 * 2) & (d < 5.6 + 1.6 * n2 * 2)] = hx('#a8dcea' if not prof else '#4f8898')
     r = np.random.RandomState(s); ys, xs = np.where(M & (d > 12))
-    for i in r.permutation(len(ys))[:len(ys) // 420]: l = r.randint(4, 9); q = M[ys[i], xs[i]:xs[i] + l]; F[ys[i], xs[i]:xs[i] + l][q] = hx('#7ab4da' if not prof else '#3f7088')
+    for i in r.permutation(len(ys))[:len(ys) // 330]:      # vaguelettes : crête claire, creux sombre
+        y, x, l = ys[i], xs[i], r.randint(4, 10)
+        for j in range(l):
+            a = y - (1 if 1 <= j < l - 2 else 0)
+            if x + j < w and M[a, x + j]: F[a, x + j] = hx('#86bfe0' if not prof else '#4a8094'); F[min(h - 1, a + 1), x + j] = hx('#234c86' if not prof else '#143850')
+    for i in r.permutation(len(ys))[:len(ys) // 1500]: l = r.randint(4, 9); q = M[ys[i], xs[i]:xs[i] + l]; F[ys[i], xs[i]:xs[i] + l][q] = hx('#7ab4da' if not prof else '#3f7088')
 def exterieur(c, s):
     th = THEMES['montagne' if c.get('teinte') == 'montagne' else 'ext']; G = np.array([list(l) for l in c['sol']]); h, w = G.shape; H, W = h * T, w * T; F = np.zeros((H, W, 3), np.uint8); r = np.random.RandomState(s)
-    peint(F, np.ones((H, W), bool), th['herbe'], .42 + bruit(H, W, 60, s) * .75 + bruit(H, W, 11, s + 1) * .3 + (r.rand(H, W) - .5) * .05)
-    for _ in range(h * w // 2):
-        x, y = r.randint(2, W - 4), r.randint(2, H - 4); a, b = th['herbe'][r.choice([0, 4])], 0; F[y, x] = F[y - 1, x - 1] = F[y - 1, x + 1] = hx(a)
-    sab = np.isin(G, ['s', '%', '~']); 
-    if (G == 's').any(): M = doux(sab, s + 2, 6); peint(F, M, ['#d8bc88', '#e4cb98', '#eed8aa', '#f4e2ba'], .5 + bruit(H, W, 20, s) + (r.rand(H, W) - .5) * .12); F[bord(M, 1, 0) | bord(M, 0, 1)] = hx('#c0a470')
-    M = doux(np.isin(G, [':', '1', '2', 'Z', 'A']) | ((G == 'x') & False), s + 3, 5, .4); peint(F, M, th['chemin'], .55 + bruit(H, W, 16, s + 4) * .7 + (r.rand(H, W) - .5) * .1); F[bord(M, 1, 0) | bord(M, 0, 1)] = hx(th['chemin'][0]); F[bord(M, -1, 0) | bord(M, 0, -1)] = hx(th['chemin'][4])
-    ys, xs = np.where(M)
-    for i in r.permutation(len(ys))[:len(ys) // 260]: F[ys[i], xs[i]:xs[i] + 2] = hx(th['chemin'][0]); F[ys[i] - 1, xs[i]:xs[i] + 2] = hx(th['chemin'][4])
-    ys, xs = np.where(np.isin(G, ['a', 'l']))
-    for y, x in zip(ys, xs):
-        q = F[y * T:y * T + T, x * T:x * T + T]; b = r.randint(-7, 8)
-        for (a0, b0, a1, b1) in ((0, 0, 12, 12), (12, 0, 24, 12), (0, 12, 24, 24)) if (x + y) % 2 else ((0, 0, 24, 12), (0, 12, 12, 24), (12, 12, 24, 24)):
-            k = r.randint(-8, 9) + b; q[b0:b1, a0:a1] = np.clip(np.array(hx('#cbc0b2')) + k, 0, 255); q[b0, a0:a1] = np.clip(np.array(hx('#e4dccb')) + k, 0, 255); q[b1 - 1, a0:a1] = hx('#94879a'); q[b0:b1, a1 - 1] = hx('#94879a')
-            if r.rand() < .12: q[b1 - 2:b1, a0 + 2:a0 + 5] = hx(th['herbe'][2])
+    HB = th['herbe']; herbe(F, np.ones((H, W), bool), HB, s)
+    sab = np.isin(G, ['s', '%', '~'])
+    if (G == 's').any(): M = doux(sab, s + 2, 6); terre(F, M, ['#c8a874', '#dcc08c', '#e6cd9c', '#eedaae', '#f6e8c6'], s + 40); ea = doux(np.isin(G, ['~', '%']), s + 5, 5, .25); frange(F, M & ~ea, HB, s + 41, .7, sauf=cv2.dilate(ea.astype(np.uint8), np.ones((9, 9))) > 0)
+    M = doux(np.isin(G, [':', '1', '2', 'Z', 'A']), s + 3, 4.4, .5); terre(F, M, th['chemin'], s + 4); frange(F, M & ~(doux(sab, s + 2, 6) if (G == 's').any() else np.zeros_like(M)), HB, s + 42, .85)
+    if np.isin(G, ['a', 'l']).any(): M = doux(np.isin(G, ['a', 'l']), s + 12, 2.6, .5); paves(F, M, s + 13, HB); frange(F, M & ~doux(np.isin(G, [':']), s + 3, 9, .5), HB, s + 43, .5, (2, 4))
     C = Calques(F); W_ = np.isin(G, ['~', '%'])
     if W_.any(): eau(F, doux(W_, s + 5, 5, .25), s)
     for y, x in zip(*np.where(G == '%')):       # ponton ou pont
         q = F[y * T:y * T + T, x * T:x * T + T]
         for k in range(4): q[k * 6:k * 6 + 6] = hx(['#a8764a', '#b4825a', '#9e6c42', '#ae7c52'][(k + x) % 4]); q[k * 6 + 5] = hx('#6a4430'); q[k * 6] = hx('#c89a6a')
         for dx, e in ((-1, 0), (1, 21)):
-            if 0 <= x + dx < w and G[y, x + dx] != '%': q[:, e:e + 3] = hx('#7a5038'); q[:, e] = hx('#c89a6a')
+            if 0 <= x + dx < w and G[y, x + dx] != '%': grainF(q, np.ones((T, T), bool), x * 7 + y, 16, 1, 7, 3); q[:, e:e + 3] = hx('#7a5038'); q[:, e] = hx('#c89a6a')
     if (G == 'O').any():
         for y, x in zip(*np.where(G == 'O')): fosse(F, x, y, th['chemin'])
     # relief
-    R = G == '#'; P = np.pad(R, ((0, 1), (0, 0)), constant_values=True); face = R & ~P[1:]; M = doux(R, s + 6, 3.4, .34) | (grand(face.astype(np.uint8)) > 0)
-    v = .5 + bruit(H, W, 18, s + 7) * .6 + bruit(H, W, 6, s + 8) * .35; peint(F, M, th['roc'][1:5], v); lim = grand(face.astype(np.uint8)) > 0
-    top = M & ~lim; g = bruit(H, W, 26, s + 9) * 1.2 + bruit(H, W, 8, s + 10) * .4; haut = top & (dist(M) > 7) & (g > -.22); peint(F, haut, th['herbe'][:4], .3 + g * .5); F[bord(haut, -1, 0)] = hx(th['roc'][1])
-    for y, x in zip(*np.where(face)):
-        q = F[y * T:y * T + T, x * T:x * T + T]; Y, X = np.mgrid[0:T, 0:T]; gl = X + x * T; nn = bruit(H, W, 7, s + 11)[y * T:y * T + T, x * T:x * T + T]
-        v = .62 - Y / T * .55 + np.sin(gl * .55 + np.sin(gl * .13) * 3) * .13 + nn * .35; pal = np.array([hx(z) for z in th['roc']], np.uint8); q[:] = pal[np.clip((v * 6).astype(int), 0, 5)]; q[0:2] = hx(th['roc'][5])
-    E = M & (dist(M) < 1.6) & ~lim; F[E] = hx(th['roc'][0]); 
-    b = np.zeros_like(M); lo = np.roll(lim, 5, 0) & ~M; F[lo] = (F[lo] * np.array([.66, .68, .8])).astype(np.uint8)
+    R = G == '#'; P = np.pad(R, ((0, 1), (0, 0)), constant_values=True); face = R & ~P[1:]
+    if R.any():
+        Yg = np.arange(H)[:, None] % T; lim0 = grand(face.astype(np.uint8)) > 0; M = doux(R, s + 6, 3.2, .4) | lim0; ond = nuage(H, W, 40, 8, s + 14) * 7 + nuage(H, W, 40, 3, s + 15) * 4
+        sous = np.roll(lim0, 4, 0) & ~M & (np.arange(H)[:, None] % T < 1 + np.clip(ond, 0, 4)); M = M | sous; lim = lim0 | sous      # pied irrégulier
+        haut = np.zeros((H, W), np.float32); haut[:] = np.where(lim0, Yg / 24., np.where(sous, 1., .25)); cote = M & ~lim & (dist(M) < 8.5 + nuage(H, W, 9, 6, s + 16) * 9)
+        zone = lim | cote | np.roll(cote, 1, 0) & M; ro = nuage(H, W, 20, 26, s + 17) > .36; zone |= M & ro & (dist(M) > 10); roche(F, zone, haut, None, th['roc'], s + 7)
+        crete = lim0 & (Yg < 3 + np.clip(ond * .6, -2, 5)); plat = M & ~zone; F[plat] = (F[plat] * np.array([.86, .89, .92])).astype(np.uint8);      # hauteurs un peu plus sombres : on n'y monte pas
+        F[crete] = pal(HB)[2]; bh = zone & ~crete; frange(F, bh, HB, s + 18, .75, (2, 5), False)
+        o = np.zeros_like(M); [o.__ior__(np.roll(lim, k, 0)) for k in range(1, 8)]; o &= ~M; b = np.tile(BAYER, (H // 4 + 1, W // 4 + 1))[:H, :W]; pr = np.zeros((H, W)); 
+        for k in range(7, 0, -1): pr[np.roll(lim, k, 0)] = 1.15 - k / 8.
+        o &= pr > b; F[o] = (F[o] * np.array([.6, .66, .76])).astype(np.uint8); P2 = np.pad(M, 1, mode='edge'); e = M & ~(cv2.dilate(lim.astype(np.uint8), np.ones((7, 3))) > 0) & (~P2[1:-1, :-2] | ~P2[1:-1, 2:] | ~P2[:-2, 1:-1]); F[e] = pal(th['roc'])[0]
     for y, x in zip(*np.where(np.isin(G, ['f']))):
         for _ in range(5): a, z = x * T + r.randint(3, 20), y * T + r.randint(4, 20); k = [('#f0607a', '#ffe08a'), ('#f4f0ff', '#ffd050'), ('#8a7af0', '#ffe08a'), ('#ff9a4a', '#fff0b0')][r.randint(4)]; F[z - 1, a] = F[z + 1, a] = F[z, a - 1] = F[z, a + 1] = hx(k[0]); F[z, a] = hx(k[1]); F[z + 2, a] = hx(th['herbe'][0])
     # objets, du haut vers le bas
@@ -91,7 +91,7 @@ def exterieur(c, s):
             if z == 'l': L.append((y, O.colonne(), x * T + 12, y * T + T, y, 11))
             if z == '#' and not face[y, x] and 0 < y and r.rand() < .42 and (y + 1 >= h or R[y + 1, x]) and (y + 2 >= h or R[y + 2, x] or r.rand() < .3): L.append((y, r.choice([O.pin, O.cypres, O.olivier, O.buisson, O.rocher], p=[.4, .17, .13, .2, .1] if c.get('teinte') != 'montagne' else [.55, .1, .03, .1, .22])(r.randint(3)), x * T + 12 + r.randint(-3, 4), y * T + T - 4, y, 0))
     for b in c.get('batis', []):
-        K = MONDE['BATI'][b[0]]; I = O.BATIS[b[0]](); L.append((b[2] + K[1] - 1, I, b[1] * T + K[0] * T // 2, (b[2] + K[1]) * T, b[2], K[0] * 12 if K[0] > 1 else 11))
+        K = MONDE['BATI'][b[0]]; q = zlib.crc32(('%s %d %d' % (b[0], b[1], b[2])).encode()); O.VERT[0] = b[0] == 'maison' and q % 5 < 3 or b[0] == 'halte'; O.VAR[0] = q % 7; I = O.BATIS[b[0]](); L.append((b[2] + K[1] - 1, I, b[1] * T + K[0] * T // 2, (b[2] + K[1]) * T, b[2], K[0] * 12 if K[0] > 1 else 11))
     cache = {}
     for y, I, cx, bas, lig, om in sorted(L, key=lambda z: (z[0], z[2])):
         if om: C.ombre(cx + 3, bas - 4, om + 2, 6 if om < 20 else 9)
@@ -101,21 +101,29 @@ def fosse(F, x, y, pal):
     q = F[y * T:y * T + T, x * T:x * T + T]; Y, X = np.mgrid[0:T, 0:T]; q[2:23, 1:23] = hx(pal[0]); q[3:22, 2:22] = hx('#1a1228'); q[3:9, 2:22] = hx('#3a2a3c'); q[9:12, 2:22] = hx('#281c30'); q[2, 1:23] = hx(pal[-1])
 def souterrain(c, s):
     th = THEMES[c['type']]; G = np.array([list(l) for l in c['sol']]); h, w = G.shape; H, W = h * T, w * T; F = np.zeros((H, W, 3), np.uint8); r = np.random.RandomState(s); bois = c['type'] == 'int'
-    pal = np.array([hx(z) for z in th['sol']]); mb = np.array([hx(z) for z in th['marbre']]); R = np.isin(G, ['#', 'Z']) & (G == '#')
+    pso = np.array([hx(z) for z in th['sol']]); mb = np.array([hx(z) for z in th['marbre']]); R = np.isin(G, ['#', 'Z']) & (G == '#')
     nn = bruit(H, W, 9, s)
     for y in range(h):
         for x in range(w):
             q = F[y * T:y * T + T, x * T:x * T + T]; z = G[y, x]
             if bois:
-                for k in range(4): q[k * 6:k * 6 + 6] = pal[(k * 3 + y + (x // 2) * 5 + y * 7) % 4]; q[k * 6 + 5] = hx(th['joint']); 
+                for k in range(4): q[k * 6:k * 6 + 6] = pso[(k * 3 + y + (x // 2) * 5 + y * 7) % 4]; q[k * 6 + 5] = hx(th['joint']); 
                 q[((x + y) % 4) * 6:((x + y) % 4) * 6 + 5, 11 + (x % 3) * 4] = hx(th['joint'])
                 continue
             if z == ',' :
                 b = r.randint(0, 3); q[:] = mb[1]; q[1:23, 1:23] = mb[min(3, 1 + b % 2)]; q[0] = q[:, 0] = hx(th['mj']); q[1, 1:23] = q[1:23, 1] = mb[-1]; q[22, 1:23] = q[1:23, 22] = mb[0]; Y, X = np.mgrid[0:T, 0:T]; d = np.abs(X - 11.5) + np.abs(Y - 11.5); q[(d < 7) & (d > 5)] = hx(th['mj']); q[d < 2] = hx(th['mj']); continue
-            k = r.randint(0, 4); q[:] = pal[k]; q[0] = q[:, 0] = hx(th['joint']); q[1, 1:] = np.minimum(255, pal[k] + 16); q[23, 1:] = np.maximum(0, pal[k] - 14)
-            if c['type'] == 'antre' and r.rand() < .3: q[12, 1:] = hx(th['joint']); q[13, 1:] = np.minimum(255, pal[k] + 12)
+            k = r.randint(0, 4); q[:] = pso[k]; q[0] = q[:, 0] = hx(th['joint']); q[1, 1:] = np.minimum(255, pso[k] + 16); q[23, 1:] = np.maximum(0, pso[k] - 14)
+            if c['type'] == 'antre' and r.rand() < .3: q[12, 1:] = hx(th['joint']); q[13, 1:] = np.minimum(255, pso[k] + 12)
             if r.rand() < .22: a, b = r.randint(4, 16), r.randint(4, 14); [q.__setitem__((b + i, a + [0, 1, 1, 2, 3, 3][i]), hx(th['joint'])) for i in range(6)]
             if c['type'] == 'antre' and r.rand() < .12: a, b = r.randint(3, 18), r.randint(4, 20); q[b, a:a + 3] = hx('#4f8a5a'); q[b - 1, a + 1] = hx('#6aa86a')
+    tout = np.ones((H, W), bool)
+    if bois: grainF(F, tout, s + 20, 15, 1, 9, 7)
+    else:
+        grainF(F, tout, s + 20, 13, 2.2, 2.6, 11); jo = (np.arange(H)[:, None] % T < 2) | (np.arange(W)[None] % T < 2) | (nuage(H, W, 5, 5, s + 23) > .3); jo &= np.isin(G, [',', 'O', '^', '~', '-']).repeat(T, 0).repeat(T, 1) == 0      # jamais sur ce qui sert aux énigmes
+        for _ in range(h * w // 3):        # éclats et graviers
+            y, x = r.randint(2, H - 3), r.randint(2, W - 4); F[y, x:x + 2] = hx(th['joint']); F[y - 1, x:x + 2] = np.minimum(255, F[y - 1, x].astype(int) + 22)
+        if c['type'] == 'antre': mousse(F, jo, s + 21, ['#2f5a48', '#3f7452', '#58925c', '#7aac68'], .2)
+        if c['type'] == 'laby': mousse(F, jo, s + 21, ['#5a4636', '#75604a', '#907a5c'], .27)
     C = Calques(F)
     for ch, fn in (('~', None),):
         M = grand((G == '~').astype(np.uint8)) > 0
@@ -128,7 +136,7 @@ def souterrain(c, s):
         q = F[y * T:y * T + T, x * T:x * T + T]; q[3:21, 3:21] = hx('#2a1a24'); q[3:21, 3:21:4] = hx('#8a6a4a'); q[3, 3:21] = q[20, 3:21] = hx('#8a6a4a')
     # murs
     B = np.pad(R, ((0, 1), (0, 0)), constant_values=True); face = R & ~B[1:]; ht = np.array([hx(z) for z in th['haut']]); mu = np.array([hx(z) for z in th['mur']]); M = grand(R.astype(np.uint8)) > 0; HT = grand((R & ~face).astype(np.uint8)) > 0
-    F[HT] = ht[np.clip((1.5 + nn * 3.4).astype(int), 0, 2)][HT]
+    F[HT] = ht[trame(np.clip(.5 + nn * .8 + nuage(H, W, 3, 3, s + 25) * .7, .01, .99), len(ht))][HT]
     E = HT & (dist(HT) < 2.2); F[E] = mu[2]; E = HT & (dist(HT) < 1.2); F[E] = mu[4]
     for y, x in zip(*np.where(face)):
         q = F[y * T:y * T + T, x * T:x * T + T]; Y, X = np.mgrid[0:T, 0:T]
@@ -137,6 +145,13 @@ def souterrain(c, s):
             for k in range(3):
                 q[k * 8:k * 8 + 8] = mu[3 - (k > 1)]; q[k * 8] = mu[5 - k]; q[k * 8 + 7] = mu[1]; o = 12 if (k + y) % 2 else 0; q[k * 8:k * 8 + 8, (o + 11) % 24] = mu[1]
                 if r.rand() < .3: a = r.randint(2, 18); q[k * 8 + 2:k * 8 + 4, a:a + 3] = mu[2]
+        zz = np.ones((T, T), bool); grainF(q, zz, x * 13 + y * 7 + s, 15 if not bois else 7, 2 if not bois else 3, 2.6 if not bois else 5, 8)
+        if bois: q[18:23] = np.clip(q[18:23].astype(int) + (np.round(nuage(5, T, 1, 6, x + y) * 5) * 8).astype(int)[..., None], 0, 255)
+        if c['type'] in ('antre', 'laby'):
+            gg = np.random.RandomState(x * 31 + y * 17 + s); mp = pal(['#2f5a48', '#3f7452', '#58925c'] if c['type'] == 'antre' else ['#3a4430', '#525c3a', '#6e7648'])
+            if gg.rand() < (.6 if c['type'] == 'antre' else .3):
+                for a in range(T):
+                    for b in range(max(0, int(5 * np.sin(a * .26 + gg.rand() * .4) + gg.randint(0, 5)))): q[b, a] = mp[gg.randint(3)]
         C.F[(y + 1) * T:(y + 1) * T + 6, x * T:x * T + T] = (C.F[(y + 1) * T:(y + 1) * T + 6, x * T:x * T + T] * np.array([.6, .62, .74])).astype(np.uint8)
         if c['type'] in ('antre', 'laby') and r.rand() < .1: a = x * T + 6; F[y * T + 4:y * T + 16, a:a + 12] = mu[2]; F[y * T + 5:y * T + 15, a + 1:a + 11] = hx('#c08a3c' if c['type'] == 'laby' else '#4a7a8a'); F[y * T + 7:y * T + 13, a + 3:a + 9] = mu[0]; F[y * T + 9:y * T + 11, a + 5:a + 7] = hx('#ffe0a0')
     gm = np.roll(M, 3, 1) & ~M; F[gm] = (F[gm] * .82).astype(np.uint8)

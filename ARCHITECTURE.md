@@ -21,7 +21,8 @@ outils/monde.js       SOURCE des cartes, personnages, dialogues, scénario
 outils/salles.js      SOURCE des 12 salles d'énigmes, solutions et indices
 outils/terrain.js     tracé des cartes extérieures
 outils/solveur.js     plus courte solution d'une salle
-outils/pix.py         atelier de dessin (volumes ombrés, contours)
+outils/pix.py         atelier de dessin (volumes ombrés, contours teintés, `remue` : décaler les teintes d'une pièce)
+outils/matiere.py     la matière : feuilles, herbe, roche, tuiles, enduit, dalles, mousse, poils, plis
 outils/persos.py      personnages 24 x 36       outils/monstres.py  bestiaire, héros de dos
 outils/objets.py      bâtiments, arbres, éléments animés
 outils/decor.py       peint chaque carte         outils/atlas.py     planches, dieux, fonds, icônes

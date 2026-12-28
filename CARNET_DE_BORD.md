@@ -51,3 +51,12 @@ Décisions pour la suite (26/12/2026) :
 - Nouveau : doigt gardé posé, Nikias marche vers lui (`suit` dans `js/exploration.js`), sans jamais pousser de bloc ni agir.
 - Un don se vise toujours : bouton, puis direction. Visé pendant un pas, il part à la fin du pas.
 - Toucher Nikias agit devant lui. Textes de l'histoire et onglet Aide adaptés. Le clavier reste utilisable sur ordinateur.
+
+## 28/12/2026 — version 7
+- Demande de Maxime : un dessin plus fin, proche de Golden Sun, à taille de pixels égale (292 pixels de large sur iPhone, déjà plus que les 240 de la Game Boy). Essai montré sur Kalydra, validé : style oui, lierre et mousse sur quelques maisons seulement, personnages affinés aussi.
+- Nouveau `outils/matiere.py` : feuilles, herbe, roche, tuiles, enduit, dalles, mousse, poils et plis. Passages entre teintes en damier, contours teintés au lieu du noir.
+- Refaits : les 31 cartes, arbres, maisons, personnages, monstres, dieux, cinq fonds de combat, icônes. Seule une partie des maisons (3 sur 5 environ) et la halte ont du lierre.
+- La mousse ne pousse jamais sur les dalles gravées, trous, grilles ni bassins : les énigmes gardent leur lisibilité. Cartes, énigmes, règles et sauvegardes inchangées.
+- Les hauteurs où l'on ne monte pas sont un peu plus sombres que la prairie.
+
+Vérifié : 12 tests sur 12, histoire jouée jusqu'à l'épilogue par le joueur automatique, commandes, captures en taille iPhone. Non vérifié : vrai iPhone.
